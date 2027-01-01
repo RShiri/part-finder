@@ -1,5 +1,5 @@
 // The answer: this step, this page, and where on the page. The page itself is LEGO's: a drawing of ours stands for it, and a link opens the real one.
-import { find, onPage, pdf } from './data.js'
+import { find, onPage, pdf, uses } from './data.js'
 import { bare, colourName, dot, el, empty, en, fill, icon, later, lego, main, many, num, picture, place, setPicture } from './ui.js'
 
 // the page as far as the site knows it: its parts boxes with our own drawings in them, the step numbers, and a ring round the part
@@ -55,7 +55,7 @@ export async function answerScreen(alive, part, colour, only) {
   const c = colour === 'any' || !Number.isInteger(Number(colour)) ? null : Number(colour), wait = setTimeout(() => { if (alive()) fill(main, el('div.center', { role: 'status' }, el('span.spin'), 'מחפש בכל הסטים')) }, 250)
   const d = await find(part, c, only).finally(() => clearTimeout(wait))
   if (!alive()) return
-  const read = d.sets.filter((s) => s.uses.length).length
+  const read = d.sets.filter((s) => s.places).length
   const back = el('button.quiet', { type: 'button', onclick: () => (history.length > 1 ? history.back() : (location.hash = '#/')) }, icon('back'), 'חזרה')
   const who = el('aside.who'), page = el('section.page', { 'aria-label': 'המקום בחוברת' }), head = el('h1', {}, en(d.part.name))
   let sel = d.sets[0], use = 0, shown = STEP, some = d.sets
@@ -76,21 +76,30 @@ export async function answerScreen(alive, part, colour, only) {
     more.hidden = some.length <= shown
     fill(more, 'עוד סטים: ', num(some.length - shown))
     fill(list, some.length ? some.slice(0, shown).map((s) => el('li', {}, el('button.hit', { type: 'button', 'aria-current': s === sel ? 'true' : null, onclick: () => { sel = s; use = 0; list.querySelector('[aria-current]')?.removeAttribute('aria-current'); list.children[some.indexOf(s)]?.querySelector('button').setAttribute('aria-current', 'true'); show(); if (innerWidth <= 900) page.scrollIntoView({ block: 'start' }) } },
-        setPicture(s.set), el('b', {}, num(bare(s.set))), en(s.name), el('span.soft', {}, s.uses.length ? many(s.uses.length, 'מקום אחד בחוברת', 'מקומות בחוברת') : s.booklets ? 'בלי עמוד בחוברת' : s.year, ' · ', s.quantity ? [num(s.quantity), ' בקופסה'] : 'רק כחלק רזרבי')))) : d.sets.length ? el('li.nothing', {}, 'אין סט כזה ברשימה') : '')
+        setPicture(s.set), el('b', {}, num(bare(s.set))), en(s.name), el('span.soft', {}, s.places ? many(s.places, 'מקום אחד בחוברת', 'מקומות בחוברת') : s.booklets ? 'בלי עמוד בחוברת' : s.year, ' · ', s.quantity ? [num(s.quantity), ' בקופסה'] : 'רק כחלק רזרבי')))) : d.sets.length ? el('li.nothing', {}, 'אין סט כזה ברשימה') : '')
   }
-  const show = (focus) => {
+  const show = async (focus) => {
     if (!sel) {
       fill(page, empty('החלק לא נמצא', only ? 'ייתכן שהוא בסט הזה בצבע אחר, או ששייך לסט אחר.' : 'ייתכן שהוא קיים רק בצבע אחר, או שהוא לא בסטים שבחרת.',
         c !== null ? el('a.button.main', { href: `#/part/${encodeURIComponent(part)}/any${only ? `/${only}` : ''}` }, 'לחפש בכל הצבעים') : null, only ? el('a.button', { href: `#/part/${encodeURIComponent(part)}/${colour}` }, 'לחפש בסטים האחרים') : el('a.button', { href: '#/sets' }, 'לבחור סטים אחרים')))
       return
     }
-    const s = sel, u = s.uses[use]
+    const s = sel
     if (!s.booklets) {
       fill(page, el('div.empty', {}, setPicture(s.set, true), el('h2', {}, num(bare(s.set)), ' ', en(s.name)), el('p', {}, s.quantity === 1 ? 'בקופסה יש חלק אחד כזה. ' : s.quantity ? ['בקופסה יש ', num(s.quantity), ' חלקים כאלה. '] : 'בקופסה יש ממנו רק חלק רזרבי. ', 'החוברת של הסט הזה עוד לא נקראה, ולכן אין עדיין מספר עמוד.'),
         el('div.row', {}, el('a.button.main', { href: lego(s.set), target: '_blank', rel: 'noreferrer' }, icon('out'), 'החוברת ב־LEGO.com'), el('a.button', { href: `#/set/${s.set}` }, icon('box'), 'כל החלקים בסט'), only ? el('a.button', { href: `#/part/${encodeURIComponent(part)}/${colour}` }, 'הסטים האחרים עם החלק') : null),
         s.year < 1996 ? el('p.soft', {}, 'לסטים ישנים כאלה לא תמיד יש חוברת באתר של LEGO.') : null))
       return
     }
+    if (!s.uses) {
+      const slow = setTimeout(() => { if (alive() && sel === s) fill(page, el('div.center', { role: 'status' }, el('span.spin'), 'פותח את העמודים')) }, 200)
+      try { s.uses = await uses(s) } catch {
+        if (alive() && sel === s) fill(page, empty('העמודים לא נטענו', 'כדאי לבדוק את החיבור לאינטרנט.', el('button.main', { type: 'button', onclick: () => show() }, 'לנסות שוב')))
+        return
+      } finally { clearTimeout(slow) }
+      if (!alive() || sel !== s) return
+    }
+    const u = s.uses[use]
     if (!u) {
       fill(page, empty('החלק שייך לסט, אבל לא מצאתי אותו בשלבי הבנייה', s.quantity ? 'לרוב אלה חלקים של דמויות, מדבקות או כלים, שהחוברת לא מסמנת בתיבת החלקים של הצעד.' : 'בקופסה יש ממנו רק חלק רזרבי, שלא משתמשים בו בבנייה.',
         el('a.button', { href: pdf(s, { booklet: 1, page: 1 }), target: '_blank', rel: 'noreferrer' }, icon('out'), 'לפתוח את החוברת ב־LEGO.com')))
@@ -116,7 +125,7 @@ export async function answerScreen(alive, part, colour, only) {
   side(); show(); place(head, d.part.name)
   const keys = (e) => {                                          // the page turns the way the eye goes: left is onwards
     if (!alive()) { removeEventListener('keydown', keys); return }
-    if (e.target.matches('input, textarea') || e.ctrlKey || e.altKey || e.metaKey || !sel) return
+    if (e.target.matches('input, textarea') || e.ctrlKey || e.altKey || e.metaKey || !sel?.uses) return
     const k = use + (e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : 0)
     if (k !== use && sel.uses[k]) { use = k; show(k) }
   }

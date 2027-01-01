@@ -1,5 +1,5 @@
 // What the site knows, and the questions asked of it. No server answers here: the browser does.
-// data.json holds the sets whose manuals were read, and uses.json the pages in them. Every other set is in many small files under all/, fetched when needed.
+// data.json holds the sets whose manuals were read, and pages/<set>.json where each part is in them. Every other set is in many small files under all/, fetched when needed.
 let d, sets, byNum
 export async function open() {
   if (d) return d
@@ -9,8 +9,8 @@ export async function open() {
 }
 export function use(raw) {                                       // also the way in for the tests
   d = raw
-  sets = d.sets.map((s) => ({ ...s, parts: s.parts.map(([part, c, quantity, spare, over, short]) => ({
-    part, family: d.parts[part][1], name: d.parts[part][0], flat: !!d.parts[part][2], colour: d.colours[c], quantity, spare, over: !!over, short: !!short, uses: [],
+  sets = d.sets.map((s) => ({ ...s, parts: s.parts.map(([part, c, quantity, spare, over, short, count]) => ({
+    part, family: d.parts[part][1], name: d.parts[part][0], flat: !!d.parts[part][2], colour: d.colours[c], quantity, spare, over: !!over, short: !!short, places: count, uses: [],
   })) }))
   byNum = new Map(sets.map((s) => [s.set, s]))
   d.have = new Set(d.painted)
@@ -42,13 +42,19 @@ export const about = () => d
 const kept = new Map()
 const once = (k, f) => { if (!kept.has(k)) { const p = f(); kept.set(k, p); p.catch(() => kept.delete(k)) } return kept.get(k) }
 const get = (name) => once(name, async () => { const r = await fetch(`all/${name}.json`); if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json() })
-// the pages and steps, put on their rows once
-const pages = () => once('uses', async () => {
-  const r = await fetch('uses.json')
-  if (!r.ok) throw new Error(`uses.json: ${r.status}`)
+// the pages and steps of one set, put on its rows once
+const pages = (n) => once(`pages/${n}`, async () => {
+  const r = await fetch(`pages/${n}.json`)
+  if (!r.ok) throw new Error(`pages of ${n}: ${r.status}`)
   const all = await r.json()
-  for (const s of sets) s.parts.forEach((p, i) => { p.uses = places(all[s.set][i], p.colour) })
+  set(n).parts.forEach((p, i) => { p.uses = places(all[i], p.colour) })
 })
+// where one of find's sets uses the part, in building order
+export async function uses(s) {
+  if (!s.booklets) return []
+  await pages(s.set)
+  return s.rows.flatMap((r) => r.uses).sort((a, b) => order([a.model || 0, a.booklet, a.page, a.step || 0], [b.model || 0, b.booklet, b.page, b.step || 0]))
+}
 const SHARDS = 1024, ELEMENTS = 256
 function shard(key) {                                            // crc32, as world.py counts it
   let c = -1
@@ -175,16 +181,15 @@ const most = (m) => [...m].reduce((a, b) => (b[1] > a[1] ? b : a))[0]
 
 // the sets that hold a part, with the places where their manuals use it. colour: its number, or null for any
 export async function find(part, colour, only) {
-  await Promise.all([pages(), has(d.parts, part) ? null : world()])
+  if (!has(d.parts, part)) await world()
   const family = d.parts[part]?.[1] ?? part, out = [], rest = new Map(), tints = new Map(), wide = !only && !mine().length, where = wide ? sets : await boxes(only)
   for (const s of where) {
     const rows = s.parts.filter((r) => r.family === family && (colour === null || r.colour.id === colour))
     if (!rows.length) continue
     for (const r of rows) tints.set(r.colour.name, r.colour)
-    const uses = rows.flatMap((r) => r.uses).sort((a, b) => order([a.model || 0, a.booklet, a.page, a.step || 0], [b.model || 0, b.booklet, b.page, b.step || 0]))
-    out.push({ ...s, rows, uses, quantity: rows.reduce((n, r) => n + r.quantity, 0), over: rows.some((r) => r.over), short: rows.some((r) => r.short) })
+    out.push({ ...s, rows, places: rows.reduce((n, r) => n + (r.places || 0), 0), quantity: rows.reduce((n, r) => n + r.quantity, 0), over: rows.some((r) => r.over), short: rows.some((r) => r.short) })
   }
-  out.sort((a, b) => order([!a.uses.length, -a.quantity, a.set], [!b.uses.length, -b.quantity, b.set]))
+  out.sort((a, b) => order([!a.places, -a.quantity, a.set], [!b.places, -b.quantity, b.set]))
   if (wide) {
     const [{ list }, use] = await Promise.all([catalogue(), get(`use/${shard(family)}`)])
     for (const [c, held] of Object.entries(has(use, family) ? use[family] : {})) {
@@ -193,7 +198,7 @@ export async function find(part, colour, only) {
         const s = list[held[i]], n = Math.max(0, held[i + 1])
         if (s.booklets) continue
         tints.set(d.colours[c].name, d.colours[c])
-        if (!rest.has(held[i])) rest.set(held[i], { ...s, rows: [], uses: [], quantity: 0 })
+        if (!rest.has(held[i])) rest.set(held[i], { ...s, rows: [], places: 0, quantity: 0 })
         const r = rest.get(held[i]); r.quantity += n; r.rows.push({ part, colour: d.colours[c], quantity: n })
       }
     }
