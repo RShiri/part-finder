@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="מצאתם חלק LEGO? כאן מגלים באיזה עמוד ובאיזה צעד בחוברת הוא נכנס.">
+<title>מאיפה החלק?</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="live.css">
+</head>
+<body>
+<a class="skip" href="#main">לדלג לתוכן</a>
+<header class="top">
+  <a class="brand" href="#/"><img src="icon.svg" alt="" width="34" height="34"><span>מאיפה החלק?</span></a>
+  <nav aria-label="ראשי">
+    <a href="#/" data-tab="find">חיפוש חלק</a>
+    <a href="#/sets" data-tab="sets">הסטים <b id="count" class="num"></b></a>
+    <a href="#/help" data-tab="help">עזרה</a>
+  </nav>
+</header>
+<main id="main" tabindex="-1"><noscript>האתר צריך JavaScript כדי לחפש.</noscript></main>
+<div id="toast" class="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
