@@ -17,10 +17,10 @@ async function route() {
     await open()
     if (!alive()) return
     count()
-    if (screen === 'set' && a) setScreen(alive, a)
-    else if (screen === 'part' && a) answerScreen(alive, a, b || 'any', c)
+    if (screen === 'set' && a) await setScreen(alive, a)
+    else if (screen === 'part' && a) await answerScreen(alive, a, b || 'any', c)
     else if (screen === 'photo') await photoScreen(alive)
-    else if (screen === 'sets') setsScreen(alive)
+    else if (screen === 'sets') await setsScreen(alive)
     else if (screen === 'help') helpScreen()
     else homeScreen(alive)
   } catch (e) {
@@ -29,7 +29,7 @@ async function route() {
     fill(main, empty('הדף לא נטען', 'ייתכן שהחיבור לאינטרנט נקטע. אפשר לנסות שוב.', el('button.main', { type: 'button', onclick: route }, 'לנסות שוב'), el('a.button', { href: '#/' }, 'לדף הראשי')))
   }
 }
-const count = () => { document.getElementById('count').textContent = about() ? mine().length || about().sets.length : '' }
+const count = () => { document.getElementById('count').textContent = about() ? (mine().length || about().world.sets).toLocaleString('en-US') : '' }
 addEventListener('hashchange', route)
 addEventListener('mine', count)
 route()

@@ -18,3 +18,15 @@ button.link { font: inherit; min-height: 0; padding: 0; border: 0; background: n
 .meter { width: min(100%, 320px); }
 @media (max-width: 1100px) { .stage.live { grid-template-columns: minmax(0, 1fr); gap: 22px; } .stage.live .tell { order: 0; } .openit, .stage.live .turn { grid-column: 1 / -1; } }
 @media (max-width: 560px) { .sketch { width: 100%; } .openit .button { width: 100%; } .openit { justify-items: stretch; } .set > a { padding-inline: 2px; } }
+
+/* a grey drawing with the part's colour laid over it */
+.grey { position: absolute; inset: 0; isolation: isolate; }
+.grey .tint { position: absolute; inset: 0; margin: auto; width: 86%; height: 86%; mask: none center / contain no-repeat; opacity: 0; }
+.grey .tint[style*=mask-image], .grey .tint[style*="mask:"] { opacity: 1; }
+.grey img { mix-blend-mode: multiply; }
+.grey.clear { opacity: .72; }
+.part .grey .tint, .card .grey .tint { width: 76%; height: 82%; }
+.set .read { color: var(--good); }
+.chip.more { min-height: 34px; color: var(--soft); }
+.sift { width: 100%; }
+.mine > button { justify-self: center; }

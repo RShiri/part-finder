@@ -1,6 +1,6 @@
 // The answer: this step, this page, and where on the page. The page itself is LEGO's: a drawing of ours stands for it, and a link opens the real one.
-import { find, pdf, scope } from './data.js'
-import { bare, colourName, dot, el, empty, en, fill, icon, main, many, num, picture, place } from './ui.js'
+import { find, pdf } from './data.js'
+import { bare, colourName, dot, el, empty, en, fill, icon, later, lego, main, many, num, picture, place } from './ui.js'
 
 // a blank sheet with the page's own proportions, and the part where the booklet shows it
 function sketch(s, u, part) {
@@ -19,27 +19,47 @@ function spot(u) {                                               // the same in 
   return h === 'באמצע הגובה' && w === 'במרכז הרוחב' ? 'באמצע העמוד' : `${h}, ${w}`
 }
 
-export function answerScreen(alive, part, colour, only) {
-  const c = colour === 'any' || !Number.isInteger(Number(colour)) ? null : Number(colour), d = find(part, c, scope(only))
+const STEP = 50
+export async function answerScreen(alive, part, colour, only) {
+  const c = colour === 'any' || !Number.isInteger(Number(colour)) ? null : Number(colour), wait = setTimeout(() => { if (alive()) fill(main, el('div.center', { role: 'status' }, el('span.spin'), 'מחפש בכל הסטים')) }, 250)
+  const d = await find(part, c, only).finally(() => clearTimeout(wait))
+  if (!alive()) return
+  const read = d.sets.filter((s) => s.uses.length).length
   const back = el('button.quiet', { type: 'button', onclick: () => (history.length > 1 ? history.back() : (location.hash = '#/')) }, icon('back'), 'חזרה')
   const who = el('aside.who'), page = el('section.page', { 'aria-label': 'המקום בחוברת' }), head = el('h1', {}, en(d.part.name))
-  let sel = d.sets[0], use = 0
+  let sel = d.sets[0], use = 0, shown = STEP, some = d.sets
+  const list = el('ul.hits'), more = el('button.quiet', { type: 'button', onclick: () => { const at = shown; shown += STEP; hits(); list.children[at]?.querySelector('button').focus() } })
+  const filter = d.sets.length > 12 ? el('input', { type: 'search', placeholder: 'מספר סט, שם או שנה', 'aria-label': 'סינון הסטים', autocomplete: 'off', spellcheck: 'false' }) : null
+  filter?.addEventListener('input', later(() => { const q = filter.value.trim().toLowerCase(); some = d.sets.filter((s) => `${s.set} ${s.name} ${s.theme} ${s.year}`.toLowerCase().includes(q)); shown = STEP; hits() }, 120))
   fill(main, el('div.answer', {}, who, page))
 
   const side = () => {
     const tint = d.colour || (d.colours.length === 1 ? d.colours[0] : null)
     fill(who, back, el('div.chosen', {}, picture(sel?.rows[0].part || part, tint || d.colours[0]), el('div', {}, head, el('p.soft', {}, en(d.part.part), ' · ', tint ? [dot(tint), ' ', colourName(tint)] : 'כל הצבעים'))),
       d.sets.length ? el('h2', {}, only ? 'בסט הזה' : d.sets.length === 1 ? 'נמצא בסט אחד' : ['נמצא ב־', num(d.sets.length), ' סטים']) : null,
-      el('ul.hits', {}, d.sets.map((s) => el('li', {}, el('button.hit', { type: 'button', 'aria-current': s === sel ? 'true' : null, onclick: () => { sel = s; use = 0; side(); show(); if (innerWidth <= 900) page.scrollIntoView({ block: 'start' }) } },
-        el('b', {}, num(bare(s.set))), en(s.name), el('span.soft', {}, s.uses.length ? many(s.uses.length, 'מקום אחד בחוברת', 'מקומות בחוברת') : 'בלי עמוד בחוברת', ' · ', s.quantity ? [num(s.quantity), ' בקופסה'] : 'רק כחלק רזרבי'))))))
+      d.sets.length > 1 && !only && read < d.sets.length ? el('p.soft', {}, read === 0 ? 'באף אחד מהם אין עדיין עמוד וצעד.' : read === 1 ? 'באחד מהם יש עמוד וצעד.' : ['ב־', num(read), ' מהם יש עמוד וצעד, והם ראשונים.']) : null,
+      filter ? el('div.big.small.sift', {}, icon('search'), filter) : null, list, more)
+    hits()
+  }
+  const hits = () => {
+    more.hidden = some.length <= shown
+    fill(more, 'עוד סטים: ', num(some.length - shown))
+    fill(list, some.length ? some.slice(0, shown).map((s) => el('li', {}, el('button.hit', { type: 'button', 'aria-current': s === sel ? 'true' : null, onclick: () => { sel = s; use = 0; list.querySelector('[aria-current]')?.removeAttribute('aria-current'); list.children[some.indexOf(s)]?.querySelector('button').setAttribute('aria-current', 'true'); show(); if (innerWidth <= 900) page.scrollIntoView({ block: 'start' }) } },
+        el('b', {}, num(bare(s.set))), en(s.name), el('span.soft', {}, s.uses.length ? many(s.uses.length, 'מקום אחד בחוברת', 'מקומות בחוברת') : s.booklets ? 'בלי עמוד בחוברת' : s.year, ' · ', s.quantity ? [num(s.quantity), ' בקופסה'] : 'רק כחלק רזרבי')))) : d.sets.length ? el('li.nothing', {}, 'אין סט כזה ברשימה') : '')
   }
   const show = (focus) => {
     if (!sel) {
-      fill(page, empty('החלק לא נמצא', only ? 'ייתכן שהוא בסט הזה בצבע אחר, או ששייך לסט אחר.' : 'ייתכן שהוא בצבע אחר, או מסט שעוד לא באתר.',
+      fill(page, empty('החלק לא נמצא', only ? 'ייתכן שהוא בסט הזה בצבע אחר, או ששייך לסט אחר.' : 'ייתכן שהוא קיים רק בצבע אחר, או שהוא לא בסטים שבחרת.',
         c !== null ? el('a.button.main', { href: `#/part/${encodeURIComponent(part)}/any${only ? `/${only}` : ''}` }, 'לחפש בכל הצבעים') : null, only ? el('a.button', { href: `#/part/${encodeURIComponent(part)}/${colour}` }, 'לחפש בסטים האחרים') : el('a.button', { href: '#/sets' }, 'לבחור סטים אחרים')))
       return
     }
     const s = sel, u = s.uses[use]
+    if (!s.booklets) {
+      fill(page, el('div.empty', {}, el('h2', {}, num(bare(s.set)), ' ', en(s.name)), el('p', {}, s.quantity === 1 ? 'בקופסה יש חלק אחד כזה. ' : s.quantity ? ['בקופסה יש ', num(s.quantity), ' חלקים כאלה. '] : 'בקופסה יש ממנו רק חלק רזרבי. ', 'החוברת של הסט הזה עוד לא נקראה, ולכן אין עדיין מספר עמוד.'),
+        el('div.row', {}, el('a.button.main', { href: lego(s.set), target: '_blank', rel: 'noreferrer' }, icon('out'), 'החוברת ב־LEGO.com'), el('a.button', { href: `#/set/${s.set}` }, icon('box'), 'כל החלקים בסט'), only ? el('a.button', { href: `#/part/${encodeURIComponent(part)}/${colour}` }, 'הסטים האחרים עם החלק') : null),
+        s.year < 1996 ? el('p.soft', {}, 'לסטים ישנים כאלה לא תמיד יש חוברת באתר של LEGO.') : null))
+      return
+    }
     if (!u) {
       fill(page, empty('החלק שייך לסט, אבל לא מצאתי אותו בשלבי הבנייה', s.quantity ? 'לרוב אלה חלקים של דמויות, מדבקות או כלים, שהחוברת לא מסמנת בתיבת החלקים של הצעד.' : 'בקופסה יש ממנו רק חלק רזרבי, שלא משתמשים בו בבנייה.',
         el('a.button', { href: pdf(s, { booklet: 1, page: 1 }), target: '_blank', rel: 'noreferrer' }, icon('out'), 'לפתוח את החוברת ב־LEGO.com')))

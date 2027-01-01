@@ -1,4 +1,5 @@
-// Everything the site knows, in one file, and the questions asked of it. No server answers here: the browser does.
+// What the site knows, and the questions asked of it. No server answers here: the browser does.
+// data.json holds the sets whose manuals were read. Every other set is in many small files under all/, fetched when needed.
 let d, sets, byNum
 export async function open() {
   if (d) return d
@@ -12,7 +13,8 @@ export function use(raw) {                                       // also the way
     part, family: d.parts[part][1], name: d.parts[part][0], flat: !!d.parts[part][2], colour: d.colours[c], quantity, spare, over: !!over, short: !!short, uses: places(uses, d.colours[c]),
   })) }))
   byNum = new Map(sets.map((s) => [s.set, s]))
-  d.none = new Set(d.undrawn)
+  const none = new Set(d.undrawn)
+  d.have = new Set([...sets.flatMap((s) => s.parts.map((r) => `${r.part}-${r.colour.rgb}`)), ...d.extra || []].filter((f) => !none.has(f)))
   return d
 }
 // one place in the manual is one answer, even when the part is drawn there twice
@@ -29,10 +31,67 @@ export const all = () => sets
 export const set = (n) => byNum.get(/-/.test(n) ? n : `${n}-1`)
 export const about = () => d
 
+// ---------------------------------------------------------------- every set there is
+const kept = new Map()
+const once = (k, f) => { if (!kept.has(k)) { const p = f(); kept.set(k, p); p.catch(() => kept.delete(k)) } return kept.get(k) }
+const get = (name) => once(name, async () => { const r = await fetch(`all/${name}.json`); if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json() })
+const SHARDS = 1024, ELEMENTS = 256
+function shard(key) {                                            // crc32, as world.py counts it
+  let c = -1
+  for (const b of new TextEncoder().encode(key)) { c ^= b; for (let i = 0; i < 8; i++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)) }
+  return ((c ^ -1) >>> 0) % SHARDS
+}
+// the newest first. A set whose manual was read is the same object as in all()
+export const catalogue = () => once('catalogue', async () => {
+  const { themes, sets: raw } = await get('sets')
+  const list = raw.map(([n, name, year, theme, pieces]) => byNum.get(n) || { set: n, name, year, theme: themes[theme], pieces })
+  return { list, at: new Map(list.map((s) => [s.set, s])) }
+})
+// every part and its colours, as if they were one big box
+const world = () => once('world', async () => {
+  const rows = [], there = new Set(), drawn = new Map()
+  for (const [part, name, family, flat, drawing, tints] of await get('parts')) {
+    d.parts[part] ??= [name, family || part, flat]
+    if (drawing) drawn.set(part, drawing === 1 ? part : drawing)
+    const [n, f, paper] = d.parts[part]
+    for (let i = 0; i < tints.length; i += 2) { there.add(`${part}|${tints[i]}`); rows.push({ part, family: f, name: n, flat: !!paper, colour: d.colours[tints[i]], quantity: tints[i + 1], spare: 0, uses: [] }) }
+  }
+  for (const s of sets) for (const r of s.parts) if (!there.has(`${r.part}|${r.colour.id}`)) rows.push(r)
+  return { box: { parts: rows }, drawn }
+})
+export const warm = () => { world().catch(() => {}) }
+export const drawing = async (part) => (await world()).drawn.get(part)
+// a set with its parts, or undefined when there is no such set
+export async function load(n) {
+  const mapped = set(n)
+  if (mapped) return mapped
+  if (!/-/.test(n)) n = `${n}-1`
+  const s = (await catalogue()).at.get(n)
+  if (!s || s.parts) return s
+  const [rows] = await Promise.all([get(`set/${shard(n)}`), world()]), by = new Map()
+  for (const [part, c, q, spare] of rows[n] || []) {
+    const k = `${part}|${c}`, [name, family, flat] = d.parts[part]
+    if (!by.has(k)) by.set(k, { part, family, name, flat: !!flat, colour: d.colours[c], quantity: 0, spare: 0, over: false, short: false, uses: [] })
+    by.get(k)[spare ? 'spare' : 'quantity'] += q
+  }
+  s.parts = [...by.values()].sort((a, b) => order([a.flat, !a.quantity, a.name, a.colour.name], [b.flat, !b.quantity, b.name, b.colour.name]))
+  return s
+}
+// where words look: one set, else my sets when I chose some, else everywhere
+export async function boxes(one) {
+  const nums = one ? [one] : mine()
+  return nums.length ? (await Promise.all(nums.map(load))).filter(Boolean) : [(await world()).box]
+}
+export async function search(query, one) {
+  const q = query.trim(), where = await boxes(one)
+  if (/^\d{5,9}$/.test(q) && !has(d.elements, q)) { const e = (await get(`el/${Number(q) % ELEMENTS}`))[q]; if (e) { await world(); d.elements[q] = e } }
+  return findParts(q, where)
+}
+
 // ---------------------------------------------------------------- my own sets: kept in this browser only
 const MINE = 'part-finder.mine'
 export function mine() {
-  try { return JSON.parse(localStorage.getItem(MINE) || '[]').filter((n) => byNum.has(n)) } catch { return [] }
+  try { return JSON.parse(localStorage.getItem(MINE) || '[]').filter((n) => /^[\w.-]{2,24}$/.test(n)) } catch { return [] }
 }
 export function own(n, yes) {
   const now = mine().filter((x) => x !== n)
@@ -41,11 +100,11 @@ export function own(n, yes) {
   dispatchEvent(new Event('mine'))
   return true
 }
-// where to look: one set, else my sets when I chose some, else all of them
+// where a photo looks: only sets whose manuals were read have shapes ready to compare. One of them, else mine among them, else all
 export function scope(one) {
   if (one) return [set(one)].filter(Boolean)
-  const m = new Set(mine())
-  return m.size ? sets.filter((s) => m.has(s.set)) : sets
+  const m = new Set(mine()), some = sets.filter((s) => m.has(s.set))
+  return some.length ? some : sets
 }
 
 // ---------------------------------------------------------------- words: as in words.py
@@ -98,8 +157,9 @@ export function findParts(query, where, limit = 40) {
 const most = (m) => [...m].reduce((a, b) => (b[1] > a[1] ? b : a))[0]
 
 // the sets that hold a part, with the places where their manuals use it. colour: its number, or null for any
-export function find(part, colour, where) {
-  const family = d.parts[part]?.[1] ?? part, out = [], tints = new Map()
+export async function find(part, colour, only) {
+  if (!has(d.parts, part)) await world()
+  const family = d.parts[part]?.[1] ?? part, out = [], rest = new Map(), tints = new Map(), wide = !only && !mine().length, where = wide ? sets : await boxes(only)
   for (const s of where) {
     const rows = s.parts.filter((r) => r.family === family && (colour === null || r.colour.id === colour))
     if (!rows.length) continue
@@ -108,6 +168,20 @@ export function find(part, colour, where) {
     out.push({ ...s, rows, uses, quantity: rows.reduce((n, r) => n + r.quantity, 0), over: rows.some((r) => r.over), short: rows.some((r) => r.short) })
   }
   out.sort((a, b) => order([!a.uses.length, -a.quantity, a.set], [!b.uses.length, -b.quantity, b.set]))
+  if (wide) {
+    const [{ list }, use] = await Promise.all([catalogue(), get(`use/${shard(family)}`)])
+    for (const [c, held] of Object.entries(has(use, family) ? use[family] : {})) {
+      if (colour !== null && Number(c) !== colour) continue
+      for (let i = 0; i < held.length; i += 2) {
+        const s = list[held[i]], n = Math.max(0, held[i + 1])
+        if (s.booklets) continue
+        tints.set(d.colours[c].name, d.colours[c])
+        if (!rest.has(held[i])) rest.set(held[i], { ...s, rows: [], uses: [], quantity: 0 })
+        const r = rest.get(held[i]); r.quantity += n; r.rows.push({ part, colour: d.colours[c], quantity: n })
+      }
+    }
+    out.push(...[...rest].sort((a, b) => a[0] - b[0]).map((x) => x[1]))
+  }
   return { part: { part, family, name: d.parts[part]?.[0] ?? part }, colour: colour === null ? null : d.colours[colour], colours: [...tints.values()], sets: out }
 }
 
@@ -125,5 +199,5 @@ export function shapes(where, colours = null) {
   return out
 }
 export const coloursIn = (where) => [...new Map(where.flatMap((s) => s.parts.map((r) => [r.colour.id, r.colour]))).values()].filter((c) => c.id >= 0)
-export const picture = (part, c) => { const f = `${part}-${c?.rgb ?? '9BA19D'}`; return !c || d.none.has(f) ? null : `parts/${encodeURIComponent(f)}${c.trans ? '-t' : ''}.webp` }
+export const picture = (part, c) => { const f = `${part}-${c?.rgb ?? '9BA19D'}`; return !c || !d.have.has(f) ? null : `parts/${encodeURIComponent(f)}${c.trans ? '-t' : ''}.webp` }
 export const pdf = (s, u) => `https://www.lego.com/cdn/product-assets/product.bi.core.pdf/${s.booklets[u.booklet - 1].pdf}#page=${u.page}`

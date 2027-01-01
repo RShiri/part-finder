@@ -1,17 +1,33 @@
 // The small tools of the local site, with this version's own pictures and answers in place of its server.
 import { el, fill } from './base.js'
-import { about, coloursIn, mine, picture as file, scope, shapes } from './data.js'
+import { about, coloursIn, drawing, picture as file, scope, shapes } from './data.js'
 export * from './base.js'
 
 export function picture(part, colour) {
   const b = el('span.pic'), src = file(part, colour), none = () => fill(b, el('span.none', { style: { backgroundColor: `#${colour?.rgb || '9BA19D'}` } }))
-  if (!src) { none(); return b }
+  if (!src) {                                                    // a grey drawing, with the colour laid over it
+    none()
+    drawing(part).then((f) => {
+      if (!f) return
+      const url = `grey/${encodeURIComponent(f)}.webp`, img = el('img', { src: url, alt: '', loading: 'lazy' })
+      img.addEventListener('error', none)
+      img.addEventListener('load', () => { tint.style.maskImage = `url("${url}")` })
+      const tint = el('span.tint', { style: { backgroundColor: lit(colour?.rgb || '9BA19D') } })
+      fill(b, el(`span.grey${colour?.trans ? '.clear' : ''}`, {}, tint, img))
+    }, () => {})
+    return b
+  }
   const img = el('img', { src, alt: '', loading: 'lazy' })
   img.addEventListener('error', none)
   b.append(img)
   return b
 }
-export const where = () => (mine().length ? 'הסטים שבחרת' : 'כל הסטים שבאתר')
+// dark colours a little lighter, or the lines of the drawing are lost in them
+function lit(rgb) {
+  const v = [0, 2, 4].map((i) => parseInt(rgb.slice(i, i + 2), 16)), k = Math.max(0, .3 - (v[0] * .3 + v[1] * .6 + v[2] * .1) / 255)
+  return `rgb(${v.map((x) => Math.round(x + (255 - x) * k)).join(' ')})`
+}
+export const where = () => `${scope().length} הסטים שאפשר לחפש בהם לפי תמונה`
 
 // ---------------------------------------------------------------- what photo.js asks, answered by search.js beside the page
 let worker, next = 0
