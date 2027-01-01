@@ -1,5 +1,5 @@
 // The small tools of the local site, with this version's own pictures and answers in place of its server.
-import { el, fill } from './base.js'
+import { el, fill, icon } from './base.js'
 import { about, coloursIn, drawing, picture as file, scope, shapes } from './data.js'
 export * from './base.js'
 
@@ -19,6 +19,14 @@ export function picture(part, colour) {
   }
   const img = el('img', { src, alt: '', loading: 'lazy' })
   img.addEventListener('error', none)
+  b.append(img)
+  return b
+}
+// a set's picture, shown from Rebrickable and not copied here; the only thing the page asks of another site
+export function setPicture(n, big) {
+  const b = el(`span.pic.setpic${big ? '.large' : ''}`), side = big ? 500 : 200
+  const img = el('img', { src: `https://cdn.rebrickable.com/media/thumbs/sets/${encodeURIComponent(n.toLowerCase())}.jpg/${side}x${side}p.jpg`, alt: '', loading: 'lazy', decoding: 'async' })
+  img.addEventListener('error', () => { b.classList.add('missing'); fill(b, icon('box')) })
   b.append(img)
   return b
 }

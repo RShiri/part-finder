@@ -1,6 +1,7 @@
 // The first screen, the list of sets, and one set.
-import { about, all, catalogue, findParts, load, mine, own, search, warm } from './data.js'
-import { bare, colourName, dot, el, empty, en, fill, icon, later, lego, main, many, num, picture, place, toast } from './ui.js'
+import { about, all, catalogue, findParts, load, mine, own, ownAll, search, warm } from './data.js'
+import { bare, colourName, dot, el, empty, en, fill, icon, later, lego, main, many, num, picture, place, setPicture, toast } from './ui.js'
+import { importWindow } from './import.js'
 import { mat } from './photo.js'
 
 const SEEN = 'part-finder.seen'
@@ -35,7 +36,7 @@ function finder(out, rest) {
   return input
 }
 
-const line = (s) => el('a', { href: `#/set/${s.set}` }, el('b', {}, num(bare(s.set))), el('span.name', {}, en(s.name)), el('span.soft', {}, s.year, ' · ', num(s.pieces), ' חלקים', s.booklets ? el('span.read', {}, ' · עם עמודים וצעדים') : null))
+const line = (s) => el('a', { href: `#/set/${s.set}` }, setPicture(s.set), el('b', {}, num(bare(s.set))), el('span.name', {}, en(s.name)), el('span.soft', {}, s.year, ' · ', num(s.pieces), ' חלקים', s.booklets ? el('span.read', {}, ' · עם עמודים וצעדים') : null))
 
 export function homeScreen() {
   const out = el('div.stack'), rest = el('div.stack.rest'), head = el('h1', {}, 'מצאת חלק על הרצפה? כאן מגלים מאיזה סט הוא, ואיפה הוא נכנס בחוברת.')
@@ -49,7 +50,7 @@ export function homeScreen() {
   rest.append(el('div.or', {},
     el('section', {}, el('h2', {}, 'יודעים מאיזה סט החלק?'), el('p.soft', {}, 'בוחרים סט ורואים את כל החלקים שלו. באלה יש גם עמודים וצעדים:'), el('ul.sets.short', {}, all().slice(-5).map((s) => el('li.set', {}, line(s)))), el('a.quiet', { href: '#/sets' }, icon('box'), 'כל ', num(total), ' הסטים')),
     old.length ? el('section', {}, el('h2', {}, 'חיפושים אחרונים'), el('ul.recent', {}, old.map((x) => el('li', {}, el('a', { href: x.href }, picture(x.colour?.part || x.part, x.colour || undefined), el('span', {}, en(x.name), el('span.soft', {}, x.colour ? colourName(x.colour) : 'כל הצבעים')))))))
-      : el('section', {}, el('h2', {}, 'איך זה עובד'), el('ol.how', {}, el('li', {}, 'מצלמים את החלק, או כותבים מספר או תיאור.'), el('li', {}, 'בוחרים אותו מבין החלקים הדומים.'), el('li', {}, ['רואים באילו סטים הוא נמצא. ב־', num(all().length), ' סטים רואים גם את הצעד והעמוד.'])))))
+      : el('section', {}, el('h2', {}, 'איך זה עובד'), el('ol.how', {}, el('li', {}, 'מצלמים את החלק, או כותבים מספר או תיאור.'), el('li', {}, 'בוחרים אותו מבין החלקים הדומים.'), el('li', {}, el('span', {}, 'רואים באילו סטים הוא נמצא. ב־', num(all().length), ' סטים רואים גם את הצעד והעמוד.'))))))
   fill(main, el('div.home', {}, el('header', {}, head, el('p.soft', {}, chosen ? chosen === 1 ? 'מחפש רק בסט אחד שבחרת' : ['מחפש רק ב־', num(chosen), ' הסטים שבחרת'] : ['מחפש ב־', num(total), ' סטים'], ' · ', el('a', { href: '#/sets' }, chosen ? 'לשנות' : 'לבחור רק את הסטים שלי'))),
     el('div.ways', {}, box, el('section.words', {}, el('h2', {}, 'או לפי מספר או תיאור'), el('div.big', {}, icon('search'), input), el('p.soft', {}, 'ברוב החלקים מוטבע מספר קטן, בצד הפנימי או מתחת.'))), out, rest))
   place(head)
@@ -63,7 +64,7 @@ export async function setsScreen(alive) {
   const head = el('h1', {}, 'כל הסטים'), rows = el('ul.sets'), none = el('div', { hidden: true }), sum = el('p.soft', { role: 'status' }), more = el('button', { type: 'button', onclick: () => { const at = shown; shown += STEP; paint(at) } })
   const input = el('input', { type: 'search', placeholder: 'מספר הסט או שם באנגלית', 'aria-label': 'חיפוש סט', autocomplete: 'off', spellcheck: 'false' })
   const text = list.map((s) => `${s.set} ${s.name} ${s.theme} ${s.year}`.toLowerCase())
-  const say = () => { const n = mine().length; fill(sum, n ? ['החיפוש לפי מספר או תיאור נעשה רק ב', n === 1 ? 'סט אחד שבחרת' : ['־', num(n), ' הסטים שבחרת'], '. ', el('button.link', { type: 'button', onclick: () => { for (const x of mine()) own(x, false); show(); say() } }, 'לחפש שוב בכולם')]
+  const say = () => { const n = mine().length; fill(sum, n ? ['החיפוש לפי מספר או תיאור נעשה רק ב', n === 1 ? 'סט אחד שבחרת' : ['־', num(n), ' הסטים שבחרת'], '. ', el('button.link', { type: 'button', onclick: () => { const old = mine(); ownAll([]); show(); say(); toast('הסימון נוקה.', () => { ownAll(old); show(); say() }) } }, 'לחפש שוב בכולם')]
     : [num(list.length), ' סטים. מסמנים את הסטים שיש בבית, והחיפוש נעשה רק בהם. בלי סימון מחפשים בכולם.']) }
   let some = [], shown = STEP
   const row = (s, have) => {
@@ -90,7 +91,7 @@ export async function setsScreen(alive) {
     paint()
   }
   input.addEventListener('input', later(show, 80))
-  fill(main, el('div.mine', {}, el('header', {}, head, sum), el('div.filter', {}, el('div.big.small', {}, icon('search'), input)), none, rows, more))
+  fill(main, el('div.mine', {}, el('header', {}, head, sum), el('div.filter', {}, el('div.big.small', {}, icon('search'), input), el('button', { type: 'button', onclick: () => importWindow(() => { say(); show() }) }, icon('file'), 'להעלות תיק ב־XML')), none, rows, more))
   say(); show(); place(head, 'הסטים')
 }
 
@@ -110,9 +111,9 @@ export async function setScreen(alive, n) {
       rows.length ? null : el('li.nothing', {}, s.parts.length ? 'אין חלק כזה בסט. כדאי לנסות תיאור קצר יותר.' : 'אין רשימת חלקים לסט הזה.'))
   }
   input.addEventListener('input', later(show, 150))
-  fill(main, el('div.oneset', {}, el('header', {}, head, el('p.soft', {}, en(s.theme), ' · ', s.year, ' · ', num(s.pieces), ' חלקים'),
+  fill(main, el('div.oneset', {}, el('div.about', {}, setPicture(s.set, true), el('header', {}, head, el('p.soft', {}, en(s.theme), ' · ', s.year, ' · ', num(s.pieces), ' חלקים'),
     s.booklets ? null : el('p', {}, 'החוברת של הסט הזה עוד לא נקראה, ולכן אין כאן מספרי עמודים וצעדים.'),
-    el('div.row', {}, el(`a${s.booklets ? '.quiet' : '.button'}`, { href: lego(s.set), target: '_blank', rel: 'noreferrer' }, icon('out'), 'החוברת ב־LEGO.com'))),
+    el('div.row', {}, el(`a${s.booklets ? '.quiet' : '.button'}`, { href: lego(s.set), target: '_blank', rel: 'noreferrer' }, icon('out'), 'החוברת ב־LEGO.com')))),
     s.booklets ? el('details.byphoto', {}, el('summary', {}, icon('camera'), 'לחפש בסט הזה לפי תמונה'), mat(s.set)) : null, el('div.filter', {}, el('div.big', {}, icon('search'), input), total), grid))
   show(); place(head, bare(s.set))
 }

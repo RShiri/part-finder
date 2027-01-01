@@ -1,6 +1,6 @@
 // The answer: this step, this page, and where on the page. The page itself is LEGO's: a drawing of ours stands for it, and a link opens the real one.
 import { find, pdf } from './data.js'
-import { bare, colourName, dot, el, empty, en, fill, icon, later, lego, main, many, num, picture, place } from './ui.js'
+import { bare, colourName, dot, el, empty, en, fill, icon, later, lego, main, many, num, picture, place, setPicture } from './ui.js'
 
 // a blank sheet with the page's own proportions, and the part where the booklet shows it
 function sketch(s, u, part) {
@@ -45,7 +45,7 @@ export async function answerScreen(alive, part, colour, only) {
     more.hidden = some.length <= shown
     fill(more, 'עוד סטים: ', num(some.length - shown))
     fill(list, some.length ? some.slice(0, shown).map((s) => el('li', {}, el('button.hit', { type: 'button', 'aria-current': s === sel ? 'true' : null, onclick: () => { sel = s; use = 0; list.querySelector('[aria-current]')?.removeAttribute('aria-current'); list.children[some.indexOf(s)]?.querySelector('button').setAttribute('aria-current', 'true'); show(); if (innerWidth <= 900) page.scrollIntoView({ block: 'start' }) } },
-        el('b', {}, num(bare(s.set))), en(s.name), el('span.soft', {}, s.uses.length ? many(s.uses.length, 'מקום אחד בחוברת', 'מקומות בחוברת') : s.booklets ? 'בלי עמוד בחוברת' : s.year, ' · ', s.quantity ? [num(s.quantity), ' בקופסה'] : 'רק כחלק רזרבי')))) : d.sets.length ? el('li.nothing', {}, 'אין סט כזה ברשימה') : '')
+        setPicture(s.set), el('b', {}, num(bare(s.set))), en(s.name), el('span.soft', {}, s.uses.length ? many(s.uses.length, 'מקום אחד בחוברת', 'מקומות בחוברת') : s.booklets ? 'בלי עמוד בחוברת' : s.year, ' · ', s.quantity ? [num(s.quantity), ' בקופסה'] : 'רק כחלק רזרבי')))) : d.sets.length ? el('li.nothing', {}, 'אין סט כזה ברשימה') : '')
   }
   const show = (focus) => {
     if (!sel) {
@@ -55,7 +55,7 @@ export async function answerScreen(alive, part, colour, only) {
     }
     const s = sel, u = s.uses[use]
     if (!s.booklets) {
-      fill(page, el('div.empty', {}, el('h2', {}, num(bare(s.set)), ' ', en(s.name)), el('p', {}, s.quantity === 1 ? 'בקופסה יש חלק אחד כזה. ' : s.quantity ? ['בקופסה יש ', num(s.quantity), ' חלקים כאלה. '] : 'בקופסה יש ממנו רק חלק רזרבי. ', 'החוברת של הסט הזה עוד לא נקראה, ולכן אין עדיין מספר עמוד.'),
+      fill(page, el('div.empty', {}, setPicture(s.set, true), el('h2', {}, num(bare(s.set)), ' ', en(s.name)), el('p', {}, s.quantity === 1 ? 'בקופסה יש חלק אחד כזה. ' : s.quantity ? ['בקופסה יש ', num(s.quantity), ' חלקים כאלה. '] : 'בקופסה יש ממנו רק חלק רזרבי. ', 'החוברת של הסט הזה עוד לא נקראה, ולכן אין עדיין מספר עמוד.'),
         el('div.row', {}, el('a.button.main', { href: lego(s.set), target: '_blank', rel: 'noreferrer' }, icon('out'), 'החוברת ב־LEGO.com'), el('a.button', { href: `#/set/${s.set}` }, icon('box'), 'כל החלקים בסט'), only ? el('a.button', { href: `#/part/${encodeURIComponent(part)}/${colour}` }, 'הסטים האחרים עם החלק') : null),
         s.year < 1996 ? el('p.soft', {}, 'לסטים ישנים כאלה לא תמיד יש חוברת באתר של LEGO.') : null))
       return

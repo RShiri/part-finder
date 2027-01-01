@@ -1,5 +1,5 @@
 // What the site knows, and the questions asked of it. No server answers here: the browser does.
-// data.json holds the sets whose manuals were read. Every other set is in many small files under all/, fetched when needed.
+// data.json holds the sets whose manuals were read, and uses.json the pages in them. Every other set is in many small files under all/, fetched when needed.
 let d, sets, byNum
 export async function open() {
   if (d) return d
@@ -9,12 +9,11 @@ export async function open() {
 }
 export function use(raw) {                                       // also the way in for the tests
   d = raw
-  sets = d.sets.map((s) => ({ ...s, parts: s.parts.map(([part, c, quantity, spare, over, short, uses]) => ({
-    part, family: d.parts[part][1], name: d.parts[part][0], flat: !!d.parts[part][2], colour: d.colours[c], quantity, spare, over: !!over, short: !!short, uses: places(uses, d.colours[c]),
+  sets = d.sets.map((s) => ({ ...s, parts: s.parts.map(([part, c, quantity, spare, over, short]) => ({
+    part, family: d.parts[part][1], name: d.parts[part][0], flat: !!d.parts[part][2], colour: d.colours[c], quantity, spare, over: !!over, short: !!short, uses: [],
   })) }))
   byNum = new Map(sets.map((s) => [s.set, s]))
-  const none = new Set(d.undrawn)
-  d.have = new Set([...sets.flatMap((s) => s.parts.map((r) => `${r.part}-${r.colour.rgb}`)), ...d.extra || []].filter((f) => !none.has(f)))
+  d.have = new Set(d.painted)
   return d
 }
 // one place in the manual is one answer, even when the part is drawn there twice
@@ -35,6 +34,13 @@ export const about = () => d
 const kept = new Map()
 const once = (k, f) => { if (!kept.has(k)) { const p = f(); kept.set(k, p); p.catch(() => kept.delete(k)) } return kept.get(k) }
 const get = (name) => once(name, async () => { const r = await fetch(`all/${name}.json`); if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json() })
+// the pages and steps, put on their rows once
+const pages = () => once('uses', async () => {
+  const r = await fetch('uses.json')
+  if (!r.ok) throw new Error(`uses.json: ${r.status}`)
+  const all = await r.json()
+  for (const s of sets) s.parts.forEach((p, i) => { p.uses = places(all[s.set][i], p.colour) })
+})
 const SHARDS = 1024, ELEMENTS = 256
 function shard(key) {                                            // crc32, as world.py counts it
   let c = -1
@@ -60,7 +66,7 @@ const world = () => once('world', async () => {
   return { box: { parts: rows }, drawn }
 })
 export const warm = () => { world().catch(() => {}) }
-export const drawing = async (part) => (await world()).drawn.get(part)
+export const drawing = async (part) => (has(d.grey, part) ? d.grey[part] : (await world()).drawn.get(part))
 // a set with its parts, or undefined when there is no such set
 export async function load(n) {
   const mapped = set(n)
@@ -96,7 +102,10 @@ export function mine() {
 export function own(n, yes) {
   const now = mine().filter((x) => x !== n)
   if (yes) now.push(n)
-  try { localStorage.setItem(MINE, JSON.stringify(now)) } catch { return false }
+  return ownAll(now)
+}
+export function ownAll(list) {
+  try { localStorage.setItem(MINE, JSON.stringify([...new Set(list)])) } catch { return false }
   dispatchEvent(new Event('mine'))
   return true
 }
@@ -158,7 +167,7 @@ const most = (m) => [...m].reduce((a, b) => (b[1] > a[1] ? b : a))[0]
 
 // the sets that hold a part, with the places where their manuals use it. colour: its number, or null for any
 export async function find(part, colour, only) {
-  if (!has(d.parts, part)) await world()
+  await Promise.all([pages(), has(d.parts, part) ? null : world()])
   const family = d.parts[part]?.[1] ?? part, out = [], rest = new Map(), tints = new Map(), wide = !only && !mine().length, where = wide ? sets : await boxes(only)
   for (const s of where) {
     const rows = s.parts.filter((r) => r.family === family && (colour === null || r.colour.id === colour))
