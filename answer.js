@@ -79,7 +79,7 @@ export async function answerScreen(alive, part, colour, only) {
       note ? el('p.note', {}, icon('warn'), note) : null),
     u.boxes.length ? el('figure', {}, sketch(s, u, shown), el('figcaption.soft', {}, 'כאן בעמוד ', num(u.page), ' החוברת מראה את החלק. זה שרטוט, לא העמוד עצמו.')) : null),
     s.uses.length > 1 ? el('div.strip', { role: 'group', 'aria-label': 'כל המקומות בחוברת' }, s.uses.map((x, i) => el('button', { type: 'button', 'aria-current': i === use ? 'true' : null,
-      'aria-label': `${x.step ? `צעד ${x.step}, ` : ''}עמוד ${x.page}${many2 ? `, חוברת ${x.booklet}` : ''}`, onclick: () => turn(i) }, el('b.num', {}, String(x.step || x.page)), el('span', {}, many2 ? ['חוברת ', num(x.booklet), ', '] : null, 'עמ׳ ', num(x.page))))) : '')
+      'aria-label': `${x.step ? `צעד ${x.step}, ` : ''}עמוד ${x.page}${many2 ? `, חוברת ${x.booklet}` : ''}`, onclick: () => turn(i) }, el('b.num', {}, x.step ? String(x.step) : '–'), el('span', {}, many2 ? ['חוברת ', num(x.booklet), ', '] : null, 'עמ׳ ', num(x.page))))) : '')
     if (focus !== undefined) { const t = page.querySelector('.strip [aria-current]'); t?.scrollIntoView({ block: 'nearest', inline: 'center' }); t?.focus({ preventScroll: true }) }
   }
   side(); show(); place(head, d.part.name)
