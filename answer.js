@@ -1,16 +1,47 @@
 // The answer: this step, this page, and where on the page. The page itself is LEGO's: a drawing of ours stands for it, and a link opens the real one.
-import { find, pdf } from './data.js'
+import { find, onPage, pdf } from './data.js'
 import { bare, colourName, dot, el, empty, en, fill, icon, later, lego, main, many, num, picture, place, setPicture } from './ui.js'
 
-// a blank sheet with the page's own proportions, and the part where the booklet shows it
-function sketch(s, u, part) {
-  const ratio = s.booklets[u.booklet - 1].ratio, p = (v) => `${v * 100}%`
-  const e = el('span.sheet.sketch', { 'aria-hidden': 'true' }, u.boxes.map((b) => {
-    const [x0, x1] = [Math.min(b[0], b[2]), Math.max(b[0], b[2])], [y0, y1] = [Math.min(b[1], b[3]), Math.max(b[1], b[3])], px = (x1 - x0) * .2 + .012, py = (y1 - y0) * .2 + .012 * ratio
-    return el('span.ring', { style: { left: p(x0 - px), top: p(y0 - py), width: p(x1 - x0 + 2 * px), height: p(y1 - y0 + 2 * py) } }, picture(part, u.colour))
-  }))
+// the page as far as the site knows it: its parts boxes with our own drawings in them, the step numbers, and a ring round the part
+function sketch(s, u, on) {
+  const ratio = s.booklets[u.booklet - 1].ratio, p = (v) => `${(v * 100).toFixed(2)}%`, at = ([x0, y0, x1, y1]) => ({ left: p(x0), top: p(y0), width: p(x1 - x0), height: p(y1 - y0) })
+  const px = .014, py = px * ratio, out = []
+  for (const g of groups(on, ratio)) {
+    const now = g.items.some((i) => i.now), [x0, y0, x1, y1] = [Math.max(.004, g.box[0] - px), Math.max(.004, g.box[1] - py), Math.min(.996, g.box[2] + px), Math.min(.996, g.box[3] + py)]
+    out.push(el('span.callout', { 'data-now': now ? '' : null, style: at([x0, y0, x1, y1]) }))
+    if (g.step && g.last) out.push(el('b.no', { 'data-now': now ? '' : null, style: { left: p(x0), top: p(Math.min(.93, y1 + py * .7)) } }, String(g.step)))
+    for (const i of g.items) out.push(el('span.item', { 'data-now': now ? '' : null, style: at(i.box) }, picture(i.part, i.colour), el('i', {}, `${i.quantity}x`)))
+  }
+  for (const b of u.boxes) out.push(el('span.ring', { style: at([b[0] - px * .55, b[1] - py * .55, b[2] + px * .55, b[3] + py * .55]) }))
+  out.push(el(`i.folio${u.page % 2 ? '.odd' : ''}`, {}, String(u.page)))
+  const e = el('span.sheet.sketch', { 'aria-hidden': 'true' }, out)
+  const paper = s.booklets[u.booklet - 1].paper || []
+  for (let i = 0; i < paper.length && paper[i] <= u.page; i += 2) { e.style.backgroundColor = `#${paper[i + 1]}`; e.classList.toggle('night', dark(paper[i + 1])) }
   e.style.setProperty('--ratio', ratio)
   return e
+}
+const dark = (rgb) => [.3, .59, .11].reduce((n, k, i) => n + k * parseInt(rgb.slice(i * 2, i * 2 + 2), 16), 0) < 115
+// parts of one step that lie close together share a box, as in the booklet
+function groups(on, ratio) {
+  const out = [], gap = .07
+  for (const i of on) {
+    const near = out.filter((g) => g.step === i.step && g.items.some(({ box: b }) => Math.max(b[0], i.box[0]) - Math.min(b[2], i.box[2]) < gap && Math.max(b[1], i.box[1]) - Math.min(b[3], i.box[3]) < gap * ratio))
+    for (const g of near) out.splice(out.indexOf(g), 1)
+    const items = [...near.flatMap((g) => g.items), i], side = (k, f) => f(...items.map((x) => x.box[k]))
+    out.push({ step: i.step, items, box: [side(0, Math.min), side(1, Math.min), side(2, Math.max), side(3, Math.max)] })
+  }
+  for (const g of out) g.last = !out.some((o) => o !== g && o.step === g.step && o.box[3] > g.box[3])      // the number stands under the lowest
+  return out
+}
+// the same step's box, large enough to know the parts by: each of the others leads to its own answer
+function closeup(s, u, on) {
+  const by = new Map()
+  for (const i of on) if (i.step === u.step) { const k = `${i.part}|${i.colour.id}`, x = by.get(k); if (x) { x.quantity += i.quantity; x.now ||= i.now } else by.set(k, { ...i }) }
+  const list = [...by.values()].sort((a, b) => b.now - a.now)
+  return el('div.closeup', {}, el('h2', {}, u.step ? ['מה רואים בצעד ', num(u.step)] : 'מה רואים בעמוד'), el('ul', {}, list.map((i) => {
+    const inside = [picture(i.part, i.colour), el('b.num', {}, `${i.quantity}x`)], words = `${i.name}, ${i.colour.he || i.colour.name}`
+    return el('li', {}, i.now ? el('span.piece', { 'data-now': '', title: words, role: 'img', 'aria-label': `החלק שלך: ${words}` }, inside) : el('a.piece', { href: `#/part/${encodeURIComponent(i.part)}/${i.colour.id}/${s.set}`, title: words, 'aria-label': words }, inside))
+  })))
 }
 function spot(u) {                                               // the same in words
   const b = u.boxes[0]
@@ -67,7 +98,7 @@ export async function answerScreen(alive, part, colour, only) {
     }
     const turn = (k) => { use = k; show(k) }, many2 = s.booklets.length > 1, at = spot(u), b = s.booklets[u.booklet - 1]
     const note = s.over ? 'החוברת מציגה את החלק יותר פעמים ממה שיש בקופסה, ולכן ייתכן שבחלק מהעמודים מדובר בחלק דומה.' : !u.sure ? 'ההתאמה בעמוד הזה לא ודאית. כדאי להשוות לחלק שביד.' : s.short ? 'ייתכן שיש עוד עמודים עם החלק הזה, שהקריאה פספסה.' : ''
-    const shown = u.colour && s.rows.find((r) => r.colour === u.colour)?.part || s.rows[0].part
+    const on = onPage(s, u)
     fill(page, el('div.stage.live', {}, el('div.tell', {},
       el('div.stepno', {}, el('span', {}, u.step ? 'צעד' : 'עמוד'), el('strong.num', {}, String(u.step || u.page))),
       el('p.facts', {}, u.step ? el('b', {}, 'עמוד ', num(u.page)) : null, many2 ? el('b', {}, 'חוברת ', num(u.booklet)) : null, u.model ? el('b', {}, 'דגם ', num(u.model)) : null,
@@ -77,7 +108,7 @@ export async function answerScreen(alive, part, colour, only) {
       s.uses.length > 1 ? el('div.turn', {}, el('button', { type: 'button', disabled: use === 0, 'aria-label': 'המקום הקודם', onclick: () => turn(use - 1) }, icon('prev')), el('span', { role: 'status' }, 'מקום ', num(use + 1), ' מתוך ', num(s.uses.length)),
         el('button', { type: 'button', disabled: use === s.uses.length - 1, 'aria-label': 'המקום הבא', onclick: () => turn(use + 1) }, icon('next'))) : null,
       note ? el('p.note', {}, icon('warn'), note) : null),
-    u.boxes.length ? el('figure', {}, sketch(s, u, shown), el('figcaption.soft', {}, 'כאן בעמוד ', num(u.page), ' החוברת מראה את החלק. זה שרטוט, לא העמוד עצמו.')) : null),
+    u.boxes.length ? el('figure', {}, closeup(s, u, on), sketch(s, u, on), el('figcaption.soft', {}, 'כך בערך נראה עמוד ', num(u.page), '. זה שרטוט של האתר: תיבות החלקים במקומן, בלי ציור הדגם.')) : null),
     s.uses.length > 1 ? el('div.strip', { role: 'group', 'aria-label': 'כל המקומות בחוברת' }, s.uses.map((x, i) => el('button', { type: 'button', 'aria-current': i === use ? 'true' : null,
       'aria-label': `${x.step ? `צעד ${x.step}, ` : ''}עמוד ${x.page}${many2 ? `, חוברת ${x.booklet}` : ''}`, onclick: () => turn(i) }, el('b.num', {}, x.step ? String(x.step) : '–'), el('span', {}, many2 ? ['חוברת ', num(x.booklet), ', '] : null, 'עמ׳ ', num(x.page))))) : '')
     if (focus !== undefined) { const t = page.querySelector('.strip [aria-current]'); t?.scrollIntoView({ block: 'nearest', inline: 'center' }); t?.focus({ preventScroll: true }) }

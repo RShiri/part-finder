@@ -10,8 +10,28 @@ button.link { font: inherit; min-height: 0; padding: 0; border: 0; background: n
 .stage.live { grid-template-columns: 250px minmax(0, 1fr); gap: 44px; }
 .stage.live figure { margin: 0; display: grid; gap: 10px; justify-items: start; min-width: 0; }
 .openit { display: grid; gap: 8px; justify-items: start; }
-.sketch { aspect-ratio: var(--ratio); width: min(100%, calc((100vh - 300px) * var(--ratio))); min-width: min(100%, 260px); border-radius: 6px; box-shadow: var(--lift); background: oklch(.985 .003 155); line-height: 1; overflow: hidden;
-  background-image: linear-gradient(oklch(.45 .05 165 / .07) 1px, transparent 1px), linear-gradient(90deg, oklch(.45 .05 165 / .07) 1px, transparent 1px); background-size: 28px 28px; }
+.sketch { aspect-ratio: var(--ratio); width: min(100%, calc((100vh - 400px) * var(--ratio))); min-width: min(100%, 300px); border-radius: 6px; box-shadow: var(--lift); background: oklch(.985 .003 155); line-height: 1; overflow: hidden; direction: ltr; container-type: size; }
+.sketch > * { position: absolute; }
+.sketch .callout { border-radius: 1.6cqmin; background: oklch(.94 .018 200); box-shadow: inset 0 0 0 1px oklch(.55 .04 200 / .35); }
+.sketch .callout[data-now] { background: oklch(.91 .045 200); box-shadow: inset 0 0 0 1.5px oklch(.45 .07 200 / .6); }
+.sketch .no { font-size: 6cqmin; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sketch .no:not([data-now]), .sketch .folio { opacity: .5; }
+.sketch.night .no, .sketch.night .folio { color: #fff; }
+.sketch .item:not([data-now]) { opacity: .6; }
+.sketch .grey { inset: -10%; }
+.sketch .grey .tint, .sketch .grey img { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: contain; }
+.sketch .item .pic { position: absolute; inset: 0 0 min(22%, 2.6cqmin); width: auto; height: auto; aspect-ratio: auto; }
+.sketch .item i { position: absolute; left: 0; bottom: 0; font-size: max(7px, 2.1cqmin); font-weight: 600; font-style: normal; }
+.sketch .folio { left: 2.4cqmin; bottom: 2cqmin; font-size: max(8px, 2.4cqmin); font-weight: 600; font-style: normal; color: var(--ink); }
+.sketch .folio.odd { left: auto; right: 2.4cqmin; }
+.closeup { display: grid; gap: 10px; width: 100%; }
+.closeup h2 { font-size: 1rem; }
+.closeup ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; max-height: 232px; overflow: auto; }
+.piece { display: grid; justify-items: center; gap: 4px; width: 92px; padding: 8px 6px; border-radius: 10px; background: oklch(.94 .018 200); color: inherit; text-decoration: none; }
+.piece .pic { width: 76px; height: 62px; background: none; }
+.piece b { font-size: .875rem; direction: ltr; }
+.piece[data-now] { box-shadow: inset 0 0 0 3px var(--here); background: oklch(.91 .045 200); }
+@media (hover: hover) { a.piece:hover { background: oklch(.90 .03 200); } }
 .sketch .ring { border-width: 3px; box-shadow: none; display: block; animation: land .45s var(--ease) both; }
 .sketch .pic { width: 100%; height: 100%; background: none; border-radius: 0; }
 .strip button { width: auto; min-width: 82px; padding: 8px 12px; justify-items: center; display: grid; }

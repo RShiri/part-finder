@@ -21,10 +21,18 @@ function places(uses, colour) {
   const by = new Map()
   for (const [model, booklet, page, step, quantity, sure, ...box] of uses) {
     const k = [model, booklet, page, step].join(), g = by.get(k)
-    if (g) { g.quantity += quantity; g.sure &&= !!sure; if (box.length) g.boxes.push(box) }
-    else by.set(k, { model: model || null, booklet, page, step: step || null, quantity, sure: !!sure, boxes: box.length ? [box] : [], colour })
+    if (g) { g.quantity += quantity; g.sure &&= !!sure; if (box.length) { g.boxes.push(box); g.counts.push(quantity) } }
+    else by.set(k, { model: model || null, booklet, page, step: step || null, quantity, sure: !!sure, boxes: box.length ? [box] : [], counts: box.length ? [quantity] : [], colour })
   }
   return [...by.values()]
+}
+// everything the booklet counts on the page of one place, with where it is there
+export function onPage(s, u) {
+  const seen = new Set()
+  return s.parts.flatMap((r) => r.uses.filter((x) => x.booklet === u.booklet && x.page === u.page && x.model === u.model).flatMap((x) => x.boxes.map((box, i) => {
+    const [x0, y0, x1, y1] = box
+    return { part: r.part, name: r.name, colour: r.colour, step: x.step, quantity: x.counts[i], now: x === u, box: [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)] }
+  }))).filter((i) => { const k = `${i.part}|${i.box}`; return !seen.has(k) && seen.add(k) })
 }
 export const all = () => sets
 export const set = (n) => byNum.get(/-/.test(n) ? n : `${n}-1`)
