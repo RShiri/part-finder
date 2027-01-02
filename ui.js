@@ -31,6 +31,14 @@ export function setPicture(n, big) {
   b.append(img)
   return b
 }
+// the three steps of using the site, each shown by the thing itself
+export function how(reads) {
+  const red = { id: 4, name: 'Red', rgb: 'C91A09' }, tell = (title, text, ...show) => el('li', {}, el('div.show', { 'aria-hidden': 'true' }, show), el('h3', {}, title), el('p.soft', {}, text))
+  return el('ol.how3', {},
+    tell(t('מצלמים או מתארים', 'Photograph or describe it'), t('תמונה על משטח חלק, המספר שמוטבע בחלק, או תיאור כמו "לבנה אדומה 2x4".', 'A photo on a plain surface, the number molded into it, or words like “red brick 2x4”.'), el('img.shot', { src: 'example.jpg', alt: '', loading: 'lazy' })),
+    tell(t('בוחרים את החלק', 'Pick your part'), t('האתר מציג את החלקים הדומים ביותר, והדומה ביותר ראשון.', 'The site shows the parts that look most alike, closest first.'), el('span.trio', {}, picture('3001', red), picture('3002', red), picture('3003', red))),
+    tell(t('מקבלים סט, עמוד וצעד', 'Get the set, page and step'), [t('רואים באילו סטים החלק נמצא. ב־', 'See every set it’s in. For '), reads, t(' סטים רואים גם את העמוד והצעד.', ' sets you also get the page and step.')], el('span.mini', {}, el('span.callout', {}, picture('3001', red), el('i', {}, '2x')), el('b', {}, '24'))))
+}
 // dark colours a little lighter, or the lines of the drawing are lost in them
 function lit(rgb) {
   const v = [0, 2, 4].map((i) => parseInt(rgb.slice(i, i + 2), 16)), k = Math.max(0, .3 - (v[0] * .3 + v[1] * .6 + v[2] * .1) / 255)

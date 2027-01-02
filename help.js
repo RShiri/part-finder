@@ -1,8 +1,8 @@
 import { about } from './data.js'
-import { el, fill, main, num, place, t } from './ui.js'
+import { el, fill, how, main, num, place, t } from './ui.js'
 export function helpScreen() {
   const head = el('h1', {}, t('עזרה', 'Help')), q = (title, ...a) => el('section', {}, el('h2', {}, title), a.map((x) => el('p', {}, x))), to = (href, text) => el('a', { href, target: '_blank', rel: 'noreferrer' }, text)
-  fill(main, el('article.help', {}, head,
+  fill(main, el('article.help.wide', {}, head, how(num(about().read)),
     q(t('איך מוצאים חלק', 'How to find a part'), t('מצלמים אותו, כותבים את המספר שמוטבע בו, או מתארים אותו: "פלטה שחורה 2x4". בוחרים את החלק המתאים מההצעות, ומקבלים את הצעד והעמוד. הכפתור פותח את החוברת באתר של LEGO.', 'Take a photo of it, type the number molded into it, or describe it: “black plate 2x4”. Pick your part from the suggestions and you get the step and the page. The button opens the instructions on LEGO.com.')),
     q(t('איך מצלמים תמונה טובה', 'How to take a good photo'), t('חלק אחד בתמונה, על משטח חלק בצבע שונה ממנו, ובאור טוב. עדיף מלמעלה ומעט מהצד, כך שרואים גם את הצורה וגם את הגובה. חלק לבן על שולחן לבן קשה לזהות.', 'One part, on a plain surface in a different color, in good light. Shoot from above and slightly to the side, so both the shape and the height show. A white part on a white table is hard to recognize.'), t('זיהוי לפי תמונה לא תמיד צודק. אם החלק לא בין ההצעות, כדאי לחפש לפי המספר שעליו.', 'Photo recognition isn’t always right. If your part isn’t among the suggestions, search by the number on it.')),
     q(t('לאן התמונה נשלחת', 'Where your photo goes'), t('לשום מקום. הזיהוי נעשה בתוך הדפדפן, והתמונה לא עולה לאינטרנט ולא נשמרת. גם הסטים שסימנת או העלית בקובץ נשמרים רק בדפדפן הזה. רק תמונות הסטים נטענות מאתר אחר, Rebrickable.', 'Nowhere. Recognition happens inside your browser; the photo is never uploaded or saved. The sets you mark or import are also kept only in this browser. Only the set pictures load from another site, Rebrickable.')),

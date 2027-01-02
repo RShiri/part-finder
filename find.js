@@ -1,6 +1,6 @@
 // The first screen, the list of sets, and one set.
 import { about, catalogue, findParts, learn, load, mine, own, ownAll, search, warm } from './data.js'
-import { bare, colourName, dot, el, empty, en, fill, icon, later, lego, main, many, num, picture, place, setPicture, t, toast } from './ui.js'
+import { bare, colourName, dot, el, empty, en, fill, how, icon, later, lego, main, many, num, picture, place, setPicture, t, toast } from './ui.js'
 import { importWindow } from './import.js'
 import { mat } from './photo.js'
 
@@ -36,23 +36,32 @@ function finder(out, rest) {
   return input
 }
 
-const line = (s) => el('a', { href: `#/set/${s.set}` }, setPicture(s.set), el('b', {}, num(bare(s.set))), el('span.name', {}, en(s.name)), el('span.soft', {}, s.year, ' · ', num(s.pieces), t(' חלקים', ' parts'), s.booklets ? el('span.read', {}, t(' · עם עמודים וצעדים', ' · with pages and steps')) : null))
+// a set as its picture, with what is known of it below
+const card = (s, ...more) => el('li.setcard', {}, el('a', { href: `#/set/${s.set}` }, setPicture(s.set, true), el('b', {}, num(bare(s.set))), el('span.name', {}, en(s.name)), el('span.soft', {}, s.year, ' · ', num(s.pieces), t(' חלקים', ' parts')), s.booklets && more.length ? el('span.read', {}, icon('check'), t('עמודים וצעדים', 'Pages and steps')) : null), more)
+// shapes everybody has in the box, as a way in without a word typed: [part, colour]
+const COMMON = [['3001', 4], ['3003', 14], ['3020', 1], ['3023', 2], ['3069b', 15], ['3040b', 25], ['3062b', 14], ['6141', 4], ['2780', 0], ['2412b', 71], ['54200', 1], ['87087', 27]]
+const common = () => el('ul.common', { 'aria-label': t('חלקים נפוצים', 'Common parts') }, COMMON.filter(([, c]) => about().colours[c]).map(([part, id]) => {
+  const c = about().colours[id], words = NAMES[part]
+  return el('li', {}, el('a', { href: href(part, c) }, picture(part, c), el('span', {}, words)))
+}))
+const NAMES = { 3001: t('לבנה 2x4', 'Brick 2x4'), 3003: t('לבנה 2x2', 'Brick 2x2'), 3020: t('פלטה 2x4', 'Plate 2x4'), 3023: t('פלטה 1x2', 'Plate 1x2'), '3069b': t('אריח 1x2', 'Tile 1x2'), '3040b': t('שיפוע 2x1', 'Slope 2x1'), '3062b': t('לבנה עגולה', 'Round brick'), 6141: t('פלטה עגולה', 'Round plate'), 2780: t('פין טכניק', 'Technic pin'), '2412b': t('סבכה 1x2', 'Grille 1x2'), 54200: t('שיפוע קטן', 'Cheese slope'), 87087: t('לבנה עם בליטה', 'Side-stud brick') }
 
 export function homeScreen() {
   const out = el('div.stack'), rest = el('div.stack.rest'), head = el('h1', {}, t('מצאת חלק על הרצפה? כאן מגלים מאיזה סט הוא, ואיפה הוא נכנס בחוברת.', 'Found a part on the floor? See which set it’s from and the step it belongs to.'))
-  const old = seen.read(), total = about().world.sets, chosen = mine().length, touch = matchMedia('(pointer: coarse)').matches
+  const old = seen.read().slice(0, 6), total = about().world.sets, chosen = mine().length, touch = matchMedia('(pointer: coarse)').matches
   const box = mat(null, touch ? t('לצלם את החלק', 'Take a photo of the part') : null, el('button.onmat', { type: 'button', onclick: async (e) => {
     const b = e.target; b.disabled = true
     try { const r = await fetch('example.jpg'); await box.put(new File([await r.blob()], 'example.jpg', { type: 'image/jpeg' })) } catch { toast(t('התמונה לדוגמה לא נטענה. אפשר לנסות שוב.', 'The sample photo didn’t load. Please try again.')) }
     b.disabled = false
   } }, t('לנסות עם תמונה לדוגמה', 'Try a sample photo')))
   const input = finder(out, rest)
-  rest.append(el('div.or', {},
-    el('section', {}, el('h2', {}, t('יודעים מאיזה סט החלק?', 'Know which set it’s from?')), el('p.soft', {}, t('בוחרים סט ורואים את כל החלקים שלו. באלה יש גם עמודים וצעדים:', 'Pick a set to see all its parts. These also have pages and steps:')), el('ul.sets.short', {}, about().latest.map((s) => el('li.set', {}, line(s)))), el('a.quiet', { href: '#/sets' }, icon('box'), el('span', {}, t('כל ', 'All '), num(total), t(' הסטים', ' sets')))),
-    old.length ? el('section', {}, el('h2', {}, t('חיפושים אחרונים', 'Recent searches')), el('ul.recent', {}, old.map((x) => el('li', {}, el('a', { href: x.href }, picture(x.colour?.part || x.part, x.colour || undefined), el('span', {}, en(x.name), el('span.soft', {}, x.colour ? colourName(x.colour) : t('כל הצבעים', 'Any color'))))))))
-      : el('section', {}, el('h2', {}, t('איך זה עובד', 'How it works')), el('ol.how', {}, el('li', {}, t('מצלמים את החלק, או כותבים מספר או תיאור.', 'Take a photo of the part, or type its number or a description.')), el('li', {}, t('בוחרים אותו מבין החלקים הדומים.', 'Pick it from the parts that look alike.')), el('li', {}, el('span', {}, t('רואים באילו סטים הוא נמצא. ב־', 'See which sets it’s in. For '), num(about().read), t(' סטים רואים גם את הצעד והעמוד.', ' sets you also get the step and page.')))))))
+  rest.append(...[
+    old.length ? el('section.band', {}, el('h2', {}, t('חיפושים אחרונים', 'Recent searches')), el('ul.recent', {}, old.map((x) => el('li', {}, el('a', { href: x.href }, picture(x.colour?.part || x.part, x.colour || undefined), el('span', {}, en(x.name), el('span.soft', {}, x.colour ? colourName(x.colour) : t('כל הצבעים', 'Any color')))))))) : null,
+    el('section.band', {}, el('div.bandhead', {}, el('div', {}, el('h2', {}, t('יודעים מאיזה סט החלק?', 'Know which set it’s from?')), el('p.soft', {}, t('בוחרים סט ורואים את כל החלקים שלו. באלה יש גם עמודים וצעדים.', 'Pick a set to see all its parts. These also have pages and steps.'))), el('a.button', { href: '#/sets' }, icon('box'), el('span', {}, t('כל ', 'All '), num(total), t(' הסטים', ' sets')))), el('ul.setcards.few', {}, about().latest.map((s) => card(s)))),
+    old.length ? null : el('section.band', {}, el('h2', {}, t('איך זה עובד', 'How it works')), how(num(about().read))),
+  ].filter(Boolean))
   fill(main, el('div.home', {}, el('header', {}, head, el('p.soft', {}, chosen ? chosen === 1 ? t('מחפש רק בסט אחד שבחרת', 'Searching only the one set you picked') : [t('מחפש רק ב־', 'Searching only the '), num(chosen), t(' הסטים שבחרת', ' sets you picked')] : [t('מחפש ב־', 'Searching '), num(total), t(' סטים', ' sets')], ' · ', el('a', { href: '#/sets' }, chosen ? t('לשנות', 'Change') : t('לבחור רק את הסטים שלי', 'Search only my sets')))),
-    el('div.ways', {}, box, el('section.words', {}, el('h2', {}, t('או לפי מספר או תיאור', 'Or by number or description')), el('div.big', {}, icon('search'), input), el('p.soft', {}, t('ברוב החלקים מוטבע מספר קטן, בצד הפנימי או מתחת.', 'Most parts have a small number molded inside or underneath.')))), out, rest))
+    el('div.ways', {}, box, el('section.words', {}, el('h2', {}, t('או לפי מספר או תיאור', 'Or by number or description')), el('div.big', {}, icon('search'), input), el('p.soft', {}, t('ברוב החלקים מוטבע מספר קטן, בצד הפנימי או מתחת.', 'Most parts have a small number molded inside or underneath.')), el('h2.or-pick', {}, t('או לבחור חלק נפוץ', 'Or start from a common part')), common())), out, rest))
   place(head)
 }
 
@@ -61,19 +70,20 @@ const STEP = 60
 export async function setsScreen(alive) {
   const { list } = await catalogue()
   if (!alive()) return
-  const head = el('h1', {}, t('כל הסטים', 'All sets')), rows = el('ul.sets'), none = el('div', { hidden: true }), sum = el('p.soft', { role: 'status' }), more = el('button', { type: 'button', onclick: () => { const at = shown; shown += STEP; paint(at) } })
+  const head = el('h1', {}, t('כל הסטים', 'All sets')), rows = el('ul.setcards'), none = el('div', { hidden: true }), sum = el('p.soft', { role: 'status' }), more = el('button', { type: 'button', onclick: () => { const at = shown; shown += STEP; paint(at) } })
   const input = el('input', { type: 'search', placeholder: t('מספר הסט או שם באנגלית', 'Set number or name'), 'aria-label': t('חיפוש סט', 'Find a set'), autocomplete: 'off', spellcheck: 'false' })
   const text = list.map((s) => `${s.set} ${s.name} ${s.theme} ${s.year}`.toLowerCase())
   const say = () => { const n = mine().length; fill(sum, n ? [t('החיפוש לפי מספר או תיאור נעשה רק ב', 'Searches by number or description look only in'), n === 1 ? t('סט אחד שבחרת', ' the one set you picked') : [t('־', ' the '), num(n), t(' הסטים שבחרת', ' sets you picked')], '. ', el('button.link', { type: 'button', onclick: () => { const old = mine(); ownAll([]); show(); say(); toast(t('הסימון נוקה.', 'Marks cleared.'), () => { ownAll(old); show(); say() }) } }, t('לחפש שוב בכולם', 'Search them all again'))]
     : [num(list.length), t(' סטים. מסמנים את הסטים שיש בבית, והחיפוש נעשה רק בהם. בלי סימון מחפשים בכולם.', ' sets. Mark the ones you own to search only those. With none marked, all are searched.')]) }
-  let some = [], shown = STEP
+  let some = [], shown = STEP, only = false
+  const known = el('button.chip', { type: 'button', 'aria-pressed': 'false', onclick: () => { only = !only; known.setAttribute('aria-pressed', String(only)); show() } }, t('רק עם עמודים וצעדים', 'Only with pages and steps'))
   const row = (s, have) => {
     const b = el('button.have', { type: 'button', 'aria-pressed': String(have.has(s.set)), 'aria-label': t(`יש לי את ${bare(s.set)}`, `I own ${bare(s.set)}`), onclick: () => {
       const yes = b.getAttribute('aria-pressed') !== 'true'
       if (!own(s.set, yes)) { toast(t('הדפדפן לא מאפשר לשמור את הבחירה.', 'This browser doesn’t allow saving your choice.')); return }
       b.setAttribute('aria-pressed', String(yes)); fill(b, icon(yes ? 'check' : 'plus'), t('יש לי', 'I own it')); say()
     } }, icon(have.has(s.set) ? 'check' : 'plus'), t('יש לי', 'I own it'))
-    return el('li.set', {}, line(s), b)
+    return card(s, b)
   }
   const paint = (from = 0) => {
     const have = new Set(mine()), now = some.slice(from, shown).map((s) => row(s, have))
@@ -84,14 +94,14 @@ export async function setsScreen(alive) {
   const show = () => {
     const q = input.value.trim().toLowerCase(), have = new Set(mine())
     const rank = (s) => (q && s.set.startsWith(q) ? (bare(s.set) === q ? 0 : 1) : have.has(s.set) ? 2 : s.booklets ? 3 : 4)
-    some = list.filter((_, i) => text[i].includes(q)).map((s) => [rank(s), s]).sort((a, b) => a[0] - b[0]).map((x) => x[1])
+    some = list.filter((s, i) => text[i].includes(q) && (!only || s.booklets)).map((s) => [rank(s), s]).sort((a, b) => a[0] - b[0]).map((x) => x[1])
     shown = STEP
     none.hidden = !!some.length
     fill(none, empty(t('לא נמצא סט כזה', 'No such set found'), t('אפשר לחפש לפי מספר הסט, השם באנגלית, הנושא או השנה.', 'Search by set number, name, theme or year.'), /^\d{3,7}(-\d)?$/.test(q) ? el('a.button', { href: lego(q), target: '_blank', rel: 'noreferrer' }, icon('out'), t('לחפש אותו ב־LEGO.com', 'Look for it on LEGO.com')) : null))
     paint()
   }
   input.addEventListener('input', later(show, 80))
-  fill(main, el('div.mine', {}, el('header', {}, head, sum), el('div.filter', {}, el('div.big.small', {}, icon('search'), input), el('button', { type: 'button', onclick: () => importWindow(() => { say(); show() }) }, icon('file'), t('להעלות תיק ב־XML', 'Import a portfolio (XML)'))), none, rows, more))
+  fill(main, el('div.mine', {}, el('header', {}, head, sum), el('div.filter', {}, el('div.big.small', {}, icon('search'), input), known, el('button', { type: 'button', onclick: () => importWindow(() => { say(); show() }) }, icon('file'), t('להעלות תיק ב־XML', 'Import a portfolio (XML)'))), none, rows, more))
   say(); show(); place(head, t('הסטים', 'Sets'))
 }
 
@@ -103,12 +113,17 @@ export async function setScreen(alive, n) {
   if (!s) { document.title = t('הסט לא נמצא · מאיפה החלק?', 'Set not found · Part Finder'); fill(main, empty(t('אין סט עם המספר הזה', 'There’s no set with this number'), t('כדאי לבדוק את המספר שעל הקופסה או על החוברת.', 'Check the number on the box or the instructions.'), el('a.button.main', { href: '#/sets' }, t('לכל הסטים', 'All sets')))); return }
   const head = el('h1', {}, num(bare(s.set)), ' ', en(s.name)), grid = el('ul.parts'), total = el('p.soft', { role: 'status' })
   const input = el('input', { type: 'search', placeholder: t('סינון: 2x4, פלטה שחורה, 3020', 'Filter: 2x4, black plate, 3020'), 'aria-label': t('סינון החלקים בסט', 'Filter the set’s parts'), autocomplete: 'off', spellcheck: 'false' })
+  let tint = null
+  const tally = new Map()
+  for (const p of s.parts) if (p.colour.id >= 0) { const x = tally.get(p.colour.id) || { c: p.colour, n: 0 }; x.n += p.quantity; tally.set(p.colour.id, x) }
+  const tints = [...tally.values()].sort((a, b) => b.n - a.n), swatch = ({ c, n }) => { const b = el('button.chip', { type: 'button', 'aria-pressed': 'false', onclick: () => { tint = tint === c.id ? null : c.id; for (const x of palette.children) x.setAttribute('aria-pressed', String(x === b && tint !== null)); show() } }, dot(c), colourName(c), el('span.soft', {}, num(n))); return b }
+  const palette = el('div.chips', { role: 'group', 'aria-label': t('סינון לפי צבע', 'Filter by color') }, tints.slice(0, 16).map(swatch))
   const show = async () => {
     const q = input.value.trim()
     await learn(q).catch(() => {})
     if (q !== input.value.trim()) return
     const ok = q && new Map(findParts(q, [s], 9999).map((h) => [h.family, new Set(h.colours.map((c) => c.name))]))
-    const rows = ok ? s.parts.filter((p) => ok.get(p.family)?.has(p.colour.name)) : s.parts
+    const rows = s.parts.filter((p) => (!ok || ok.get(p.family)?.has(p.colour.name)) && (tint === null || p.colour.id === tint))
     fill(total, rows.length === s.parts.length ? many(rows.length, t('סוג חלק אחד', 'One kind of part'), t('סוגי חלקים', 'kinds of parts')) : [num(rows.length), t(' מתוך ', ' of '), num(s.parts.length), t(' סוגי חלקים', ' kinds of parts')])
     fill(grid, rows.map((p) => { const to = href(p.part, p.colour, s.set); return el('li', {}, el('a.part', { href: to, onclick: () => seen.add({ href: to, name: p.name, part: p.part, colour: p.colour }) }, picture(p.part, p.colour), el('b.num', {}, `${p.quantity || p.spare}×`), el('span', {}, en(p.name)), el('span.soft', {}, colourName(p.colour)))) }),
       rows.length ? null : el('li.nothing', {}, s.parts.length ? t('אין חלק כזה בסט. כדאי לנסות תיאור קצר יותר.', 'No such part in this set. Try a shorter description.') : t('אין רשימת חלקים לסט הזה.', 'There’s no parts list for this set.')))
@@ -116,7 +131,8 @@ export async function setScreen(alive, n) {
   input.addEventListener('input', later(show, 150))
   fill(main, el('div.oneset', {}, el('div.about', {}, setPicture(s.set, true), el('header', {}, head, el('p.soft', {}, en(s.theme), ' · ', s.year, ' · ', num(s.pieces), t(' חלקים', ' parts')),
     s.booklets ? null : el('p', {}, t('החוברת של הסט הזה עוד לא נקראה, ולכן אין כאן מספרי עמודים וצעדים.', 'This set’s instructions haven’t been read yet, so there are no page or step numbers.')),
-    el('div.row', {}, el(`a${s.booklets ? '.quiet' : '.button'}`, { href: lego(s.set), target: '_blank', rel: 'noreferrer' }, icon('out'), t('החוברת ב־LEGO.com', 'Instructions on LEGO.com'))))),
+    el('div.row', {}, el(`a${s.booklets ? '.quiet' : '.button'}`, { href: lego(s.set), target: '_blank', rel: 'noreferrer' }, icon('out'), t('החוברת ב־LEGO.com', 'Instructions on LEGO.com')))),
+    tints.length > 1 ? el('section.palette', {}, el('h2', {}, t('הצבעים בסט', 'Colors in this set')), palette) : null),
     s.booklets ? el('details.byphoto', {}, el('summary', {}, icon('camera'), t('לחפש בסט הזה לפי תמונה', 'Search this set by photo')), mat(s.set)) : null, el('div.filter', {}, el('div.big', {}, icon('search'), input), total), grid))
   show(); place(head, bare(s.set))
 }

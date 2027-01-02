@@ -36,6 +36,24 @@ export function onPage(s, u) {
     return { part: r.part, name: r.name, colour: r.colour, step: x.step, quantity: x.counts[i], now: x === u, box: [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)] }
   }))).filter((i) => { const k = `${i.part}|${i.box}`; return !seen.has(k) && seen.add(k) })
 }
+// the steps with a parts box just before and after one place, and that step itself: [{step, page, now, items}]
+export function around(s, u) {
+  const by = new Map()
+  for (const r of s.parts) for (const x of r.uses) {
+    if (x.booklet !== u.booklet || x.model !== u.model) continue
+    const k = `${x.page}|${x.step}`, now = x.page === u.page && x.step === u.step, g = by.get(k) || { step: x.step, page: x.page, now: false, items: [] }
+    by.set(k, g); g.now ||= now
+    g.items.push({ part: r.part, name: r.name, colour: r.colour, quantity: x.quantity, now: now && x.boxes === u.boxes })
+  }
+  const all = []                                                 // the numbers may start again in one booklet: only pages side by side are one step
+  for (const g of [...by.values()].sort((a, b) => order([a.page, a.step || 0], [b.page, b.step || 0]))) {
+    const near = all.findLast((x) => x.step && x.step === g.step && g.page - x.last <= 1)
+    if (near) { near.items.push(...g.items); near.now ||= g.now; near.last = g.page } else all.push({ ...g, last: g.page })
+  }
+  const i = all.findIndex((g) => g.now)
+  for (const g of all.slice(Math.max(0, i - 1), i + 2)) g.items.sort((a, b) => b.now - a.now)
+  return [all[i - 1], all[i], all[i + 1]].filter(Boolean)
+}
 export const about = () => d
 
 // ---------------------------------------------------------------- every set there is

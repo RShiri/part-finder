@@ -1,5 +1,5 @@
 // The answer: this step, this page, and where on the page. The page itself is LEGO's: a drawing of ours stands for it, and a link opens the real one.
-import { find, onPage, pdf, uses } from './data.js'
+import { around, find, onPage, pdf, uses } from './data.js'
 import { bare, colourName, colourWord, dot, el, empty, en, fill, hebrew, icon, later, lego, main, many, num, picture, place, setPicture, t } from './ui.js'
 
 // the page as far as the site knows it: its parts boxes with our own drawings in them, the step numbers, and a ring round the part
@@ -12,6 +12,8 @@ function sketch(s, u, on) {
     if (g.step && g.last) out.push(el('b.no', { 'data-now': now ? '' : null, style: { left: p(x0), top: p(Math.min(.93, y1 + py * .7)) } }, String(g.step)))
     for (const i of g.items) out.push(el('span.item', { 'data-now': now ? '' : null, style: at(i.box) }, picture(i.part, i.colour), el('i', {}, `${i.quantity}x`)))
   }
+  const mid = on.map((i) => i.box).filter((b) => b[1] < .76 && b[3] > .3), from = Math.max(.12, ...mid.filter((b) => b[0] < .3).map((b) => b[2] + .06)), to = Math.min(.88, ...mid.filter((b) => b[0] >= .3).map((b) => b[0] - .06))
+  if (to - from > .4) out.push(el('span.model', { style: { left: p(from), right: p(1 - to) } }, t('כאן מצויר הדגם', 'The model is drawn here')))
   for (const b of u.boxes) out.push(el('span.ring', { style: at([b[0] - px * .55, b[1] - py * .55, b[2] + px * .55, b[3] + py * .55]) }))
   out.push(el(`i.folio${u.page % 2 ? '.odd' : ''}`, {}, String(u.page)))
   const e = el('span.sheet.sketch', { 'aria-hidden': 'true' }, out)
@@ -33,15 +35,14 @@ function groups(on, ratio) {
   for (const g of out) g.last = !out.some((o) => o !== g && o.step === g.step && o.box[3] > g.box[3])      // the number stands under the lowest
   return out
 }
-// the same step's box, large enough to know the parts by: each of the others leads to its own answer
-function closeup(s, u, on) {
-  const by = new Map()
-  for (const i of on) if (i.step === u.step) { const k = `${i.part}|${i.colour.id}`, x = by.get(k); if (x) { x.quantity += i.quantity; x.now ||= i.now } else by.set(k, { ...i }) }
-  const list = [...by.values()].sort((a, b) => b.now - a.now)
-  return el('div.closeup', {}, el('h2', {}, u.step ? [t('מה רואים בצעד ', 'What step '), num(u.step), t('', ' shows')] : t('מה רואים בעמוד', 'What the page shows')), el('ul', {}, list.map((i) => {
-    const inside = [picture(i.part, i.colour), el('b.num', {}, `${i.quantity}x`)], words = `${i.name}, ${colourWord(i.colour)}`
-    return el('li', {}, i.now ? el('span.piece', { 'data-now': '', title: words, role: 'img', 'aria-label': t(`החלק שלך: ${words}`, `Your part: ${words}`) }, inside) : el('a.piece', { href: `#/part/${encodeURIComponent(i.part)}/${i.colour.id}/${s.set}`, title: words, 'aria-label': words }, inside))
-  })))
+// the parts of this step, large enough to know them by, between the step before and the step after: each leads to its own answer
+function steps(s, u) {
+  const near = around(s, u), at = near.findIndex((g) => g.now)
+  return el('div.steps', {}, near.map((g, k) => el(`section.step${g.now ? '.now' : ''}`, {}, el('h2', {}, g.step ? [t('צעד ', 'Step '), num(g.step)] : [t('עמוד ', 'Page '), num(g.page)], el('span.soft', {}, g.now ? t('הצעד שלך', 'Your step') : k < at ? t('לפניו', 'Before it') : t('אחריו', 'After it'))),
+    el('ul', {}, g.items.slice(0, 12).map((i) => {
+      const inside = [picture(i.part, i.colour), el('b.num', {}, `${i.quantity}x`)], words = `${i.name}, ${colourWord(i.colour)}`
+      return el('li', {}, i.now ? el('span.piece', { 'data-now': '', title: words, role: 'img', 'aria-label': t(`החלק שלך: ${words}`, `Your part: ${words}`) }, inside) : el('a.piece', { href: `#/part/${encodeURIComponent(i.part)}/${i.colour.id}/${s.set}`, title: words, 'aria-label': words }, inside))
+    }), g.items.length > 12 ? el('li.rest.soft', {}, t('ועוד ', 'and '), num(g.items.length - 12), t('', ' more')) : null))))
 }
 function spot(u) {                                               // the same in words
   const b = u.boxes[0]
@@ -109,6 +110,8 @@ export async function answerScreen(alive, part, colour, only) {
     const turn = (k) => { use = k; show(k) }, many2 = s.booklets.length > 1, at = spot(u), b = s.booklets[u.booklet - 1]
     const note = s.over ? t('החוברת מציגה את החלק יותר פעמים ממה שיש בקופסה, ולכן ייתכן שבחלק מהעמודים מדובר בחלק דומה.', 'The instructions show this part more often than the box holds it, so some of these pages may show a similar part.') : !u.sure ? t('ההתאמה בעמוד הזה לא ודאית. כדאי להשוות לחלק שביד.', 'The match on this page isn’t certain. Compare it with the part in your hand.') : s.short ? t('ייתכן שיש עוד עמודים עם החלק הזה, שהקריאה פספסה.', 'There may be more pages with this part that the reading missed.') : ''
     const on = onPage(s, u)
+    const sheet = u.boxes.length ? el('figure', {}, sketch(s, u, on), el('figcaption.soft', {}, t('כך בערך נראה עמוד ', 'Roughly how page '), num(u.page), t('. זה שרטוט של האתר: תיבות החלקים במקומן, בלי ציור הדגם.', ' looks. This is our own sketch: the parts boxes in place, without the model.'))) : null
+    sheet?.style.setProperty('--ratio', b.ratio)
     fill(page, el('div.stage.live', {}, el('div.tell', {},
       el('div.stepno', {}, el('span', {}, u.step ? t('צעד', 'Step') : t('עמוד', 'Page')), el('strong.num', {}, String(u.step || u.page))),
       el('p.facts', {}, u.step ? el('b', {}, t('עמוד ', 'Page '), num(u.page)) : null, many2 ? el('b', {}, t('חוברת ', 'Book '), num(u.booklet)) : null, u.model ? el('b', {}, t('דגם ', 'Model '), num(u.model)) : null,
@@ -118,12 +121,20 @@ export async function answerScreen(alive, part, colour, only) {
       s.uses.length > 1 ? el('div.turn', {}, el('button', { type: 'button', disabled: use === 0, 'aria-label': t('המקום הקודם', 'Previous place'), onclick: () => turn(use - 1) }, icon('prev')), el('span', { role: 'status' }, t('מקום ', 'Place '), num(use + 1), t(' מתוך ', ' of '), num(s.uses.length)),
         el('button', { type: 'button', disabled: use === s.uses.length - 1, 'aria-label': t('המקום הבא', 'Next place'), onclick: () => turn(use + 1) }, icon('next'))) : null,
       note ? el('p.note', {}, icon('warn'), note) : null),
-    u.boxes.length ? el('figure', {}, closeup(s, u, on), sketch(s, u, on), el('figcaption.soft', {}, t('כך בערך נראה עמוד ', 'Roughly how page '), num(u.page), t('. זה שרטוט של האתר: תיבות החלקים במקומן, בלי ציור הדגם.', ' looks. This is our own sketch: the parts boxes in place, without the model.'))) : null),
+    sheet,
+      el('a.fromset', { href: `#/set/${s.set}` }, setPicture(s.set, true), el('b', {}, num(bare(s.set)), ' ', en(s.name)), el('span.soft', {}, s.year, ' · ', num(s.pieces), t(' חלקים', ' parts')), el('span.go', {}, t('כל החלקים בסט', 'All parts in the set')))),
+    steps(s, u),
     s.uses.length > 1 ? el('div.strip', { role: 'group', 'aria-label': t('כל המקומות בחוברת', 'Every place in the instructions') }, s.uses.map((x, i) => el('button', { type: 'button', 'aria-current': i === use ? 'true' : null,
       'aria-label': [x.step && `${t('צעד', 'Step')} ${x.step}`, `${t('עמוד', 'page')} ${x.page}`, many2 && `${t('חוברת', 'book')} ${x.booklet}`].filter(Boolean).join(', '), onclick: () => turn(i) }, el('b.num', {}, x.step ? String(x.step) : '–'), el('span', {}, many2 ? [t('חוברת ', 'Book '), num(x.booklet), ', '] : null, t('עמ׳ ', 'p. '), num(x.page))))) : '')
-    if (focus !== undefined) { const t = page.querySelector('.strip [aria-current]'); t?.scrollIntoView({ block: 'nearest', inline: 'center' }); t?.focus({ preventScroll: true }) }
+    if (focus !== undefined) { const t = page.querySelector('.strip [aria-current]'); if (t) { const row = t.parentElement, a = t.getBoundingClientRect(), b = row.getBoundingClientRect(); row.scrollLeft += a.left + a.width / 2 - b.left - b.width / 2; t.focus({ preventScroll: true }) } }   // the row moves, the page stays
   }
   side(); show(); place(head, d.part.name)
+  if (only) find(part, c).then((all) => {                        // opened from one set: the others are a step away
+    const others = all.sets.filter((s) => s.set !== d.sets[0]?.set).slice(0, 12), to = `#/part/${encodeURIComponent(part)}/${colour}`
+    if (!alive() || !others.length) return
+    main.append(el('section.band.others', {}, el('div.bandhead', {}, el('h2', {}, t('עוד סטים עם החלק הזה', 'More sets with this part')), el('a.button', { href: to }, icon('box'), el('span', {}, t('כל ', 'All '), num(all.sets.length), t(' הסטים', ' sets')))),
+      el('ul.setcards.few', {}, others.map((s) => el('li.setcard', {}, el('a', { href: `${to}/${s.set}` }, setPicture(s.set, true), el('b', {}, num(bare(s.set))), el('span.name', {}, en(s.name)), el('span.soft', {}, s.year, ' · ', s.quantity ? [num(s.quantity), t(' בקופסה', ' in the box')] : t('רק כחלק רזרבי', 'spare only'))))))))
+  }).catch(() => {})
   const keys = (e) => {                                          // the page turns the way the eye goes
     if (!alive()) { removeEventListener('keydown', keys); return }
     if (e.target.matches('input, textarea') || e.ctrlKey || e.altKey || e.metaKey || !sel?.uses) return
