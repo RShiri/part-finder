@@ -122,18 +122,18 @@ export function rolled(grey, there) {
   return out
 }
 
-// look: {net, marks (whole numbers, families x sides x marks), sides, at: family -> its row, shape: async family -> its shape}
+// look: {net, sides, marks: family -> its marks, whole numbers, sides x marks, shape: async family -> its shape}
 // photo: {grey, there, rolls: kept here between questions}. want: [{family, less}]. -> [[score, family]], the most alike first
 export async function rank(look, photo, want) {
-  const { net, sides } = look, M = net.marks_, known = want.filter((f) => look.at.has(f.family))
+  const { net, sides } = look, M = net.marks_, known = want.filter((f) => look.marks.has(f.family))
   if (!known.length) return []
   photo.rolls ||= rolled(photo.grey, photo.there).map((p) => net.marks(p))
   const quick = known.map(({ family, less }) => {
-    const from = look.at.get(family) * sides * M, all = []
+    const its = look.marks.get(family), all = []
     for (let s = 0; s < sides; s++) for (let r = 0; r < ROLLS; r++) {
-      const q = photo.rolls[r], at = from + s * M
+      const q = photo.rolls[r], at = s * M
       let v = 0
-      for (let i = 0; i < M; i++) v += look.marks[at + i] * q[i]
+      for (let i = 0; i < M; i++) v += its[at + i] * q[i]
       all.push([v / 254, s, r])
     }
     all.sort((a, b) => b[0] - a[0])

@@ -1,13 +1,16 @@
 // The small tools of the local site, with this version's own pictures and answers in place of its server.
 import { el, fill, icon, t } from './base.js'
-import { about, coloursIn, drawing, picture as file, scope, shapes } from './data.js'
+import { coloursIn, drawing, look as looks, picture as file, scope, shapes } from './data.js'
 export * from './base.js'
 
 export function picture(part, colour) {
   const b = el('span.pic'), src = file(part, colour), none = () => fill(b, el('span.none', { style: { backgroundColor: `#${colour?.rgb || '9BA19D'}` } }))
+  const show = (url) => { const img = el('img', { src: url, alt: '', loading: 'lazy' }); img.addEventListener('error', none); fill(b, img) }
   if (!src) {                                                    // a grey drawing, with the colour laid over it
     none()
     drawing(part).then((f) => {
+      const own = file(part, colour)                             // known only now
+      if (own) { show(own); return }
       if (!f) return
       const url = `grey/${encodeURIComponent(f)}.webp`, img = el('img', { src: url, alt: '', loading: 'lazy' })
       img.addEventListener('error', none)
@@ -17,9 +20,7 @@ export function picture(part, colour) {
     }, () => {})
     return b
   }
-  const img = el('img', { src, alt: '', loading: 'lazy' })
-  img.addEventListener('error', none)
-  b.append(img)
+  show(src)
   return b
 }
 // a set's picture, shown from Rebrickable and not copied here; the only thing the page asks of another site
@@ -35,7 +36,7 @@ function lit(rgb) {
   const v = [0, 2, 4].map((i) => parseInt(rgb.slice(i, i + 2), 16)), k = Math.max(0, .3 - (v[0] * .3 + v[1] * .6 + v[2] * .1) / 255)
   return `rgb(${v.map((x) => Math.round(x + (255 - x) * k)).join(' ')})`
 }
-export const where = () => t(`${scope().length} הסטים שאפשר לחפש בהם לפי תמונה`, `the ${scope().length} sets that photo search covers`)
+const where = (sets, n) => (sets ? t(`${sets.length} הסטים שלך שאפשר לחפש בהם לפי תמונה`, `the ${sets.length} of your sets that photo search covers`) : t(`${n.toLocaleString('en-US')} החלקים הנפוצים ביותר`, `the ${n.toLocaleString('en-US')} most common parts`))
 
 // ---------------------------------------------------------------- what photo.js asks, answered by search.js beside the page
 let worker, next = 0
@@ -68,14 +69,14 @@ async function take(blob) {
 }
 const NEAR = 4                                                   // colours tried when the person has not chosen one
 async function look(id, { set, frame, colour, any }) {
-  const sets = scope(set), s = await ask('see', { id, frame, known: coloursIn(sets) })
+  const sets = await scope(set), s = await ask('see', { id, frame, known: await coloursIn(sets) }), all = await looks()
   if (s.gone) fail(404, 'no such photo')
-  const near = s.colours, out = { frame: s.frame, found: s.found, colours: near.slice(0, 12), parts: [], left: 0, looked: sets.length, where: where() }
+  const near = s.colours, out = { frame: s.frame, found: s.found, colours: near.slice(0, 12), parts: [], left: 0, looked: sets?.length, where: where(sets, Math.min(all.common, all.families.length)) }
   if (!near.length) return out
   const tried = any ? near : colour !== null ? near.filter((c) => c.id === colour) : near.slice(0, NEAR), away = new Map(tried.map((c) => [c.id, c]))
-  const some = shapes(sets, any ? null : new Set(tried.map((c) => c.id))), list = (f) => [...f.colours.keys()].map((c) => away.get(c)).filter(Boolean).sort((a, b) => a.away - b.away)
+  const some = await shapes(sets, any ? null : new Set(tried.map((c) => c.id))), list = (f) => [...f.colours.keys()].map((c) => away.get(c)).filter(Boolean).sort((a, b) => a.away - b.away)
   const best = new Map([...some].map(([k, f]) => [k, colour !== null && !any ? 0 : list(f)[0]?.away ?? 0])), low = Math.min(...best.values())
-  const got = await ask('rank', { id, about: about().look, want: [...some.keys()].map((family) => ({ family, less: Math.min(.3, (best.get(family) - low) * .008) })) })
+  const got = await ask('rank', { id, about: all, want: [...some.keys()].map((family) => ({ family, less: Math.min(.3, (best.get(family) - low) * .008) })) })
   if (got.gone) fail(404, 'no such photo')
   out.parts = got.slice(0, 12).map(([score, k]) => { const f = some.get(k); return { part: f.part, family: k, name: f.name, score, colours: list(f) } })
   return out

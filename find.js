@@ -1,5 +1,5 @@
 // The first screen, the list of sets, and one set.
-import { about, all, catalogue, findParts, load, mine, own, ownAll, search, warm } from './data.js'
+import { about, catalogue, findParts, learn, load, mine, own, ownAll, search, warm } from './data.js'
 import { bare, colourName, dot, el, empty, en, fill, icon, later, lego, main, many, num, picture, place, setPicture, t, toast } from './ui.js'
 import { importWindow } from './import.js'
 import { mat } from './photo.js'
@@ -48,9 +48,9 @@ export function homeScreen() {
   } }, t('לנסות עם תמונה לדוגמה', 'Try a sample photo')))
   const input = finder(out, rest)
   rest.append(el('div.or', {},
-    el('section', {}, el('h2', {}, t('יודעים מאיזה סט החלק?', 'Know which set it’s from?')), el('p.soft', {}, t('בוחרים סט ורואים את כל החלקים שלו. באלה יש גם עמודים וצעדים:', 'Pick a set to see all its parts. These also have pages and steps:')), el('ul.sets.short', {}, all().slice(-5).map((s) => el('li.set', {}, line(s)))), el('a.quiet', { href: '#/sets' }, icon('box'), el('span', {}, t('כל ', 'All '), num(total), t(' הסטים', ' sets')))),
+    el('section', {}, el('h2', {}, t('יודעים מאיזה סט החלק?', 'Know which set it’s from?')), el('p.soft', {}, t('בוחרים סט ורואים את כל החלקים שלו. באלה יש גם עמודים וצעדים:', 'Pick a set to see all its parts. These also have pages and steps:')), el('ul.sets.short', {}, about().latest.map((s) => el('li.set', {}, line(s)))), el('a.quiet', { href: '#/sets' }, icon('box'), el('span', {}, t('כל ', 'All '), num(total), t(' הסטים', ' sets')))),
     old.length ? el('section', {}, el('h2', {}, t('חיפושים אחרונים', 'Recent searches')), el('ul.recent', {}, old.map((x) => el('li', {}, el('a', { href: x.href }, picture(x.colour?.part || x.part, x.colour || undefined), el('span', {}, en(x.name), el('span.soft', {}, x.colour ? colourName(x.colour) : t('כל הצבעים', 'Any color'))))))))
-      : el('section', {}, el('h2', {}, t('איך זה עובד', 'How it works')), el('ol.how', {}, el('li', {}, t('מצלמים את החלק, או כותבים מספר או תיאור.', 'Take a photo of the part, or type its number or a description.')), el('li', {}, t('בוחרים אותו מבין החלקים הדומים.', 'Pick it from the parts that look alike.')), el('li', {}, el('span', {}, t('רואים באילו סטים הוא נמצא. ב־', 'See which sets it’s in. For '), num(all().length), t(' סטים רואים גם את הצעד והעמוד.', ' sets you also get the step and page.')))))))
+      : el('section', {}, el('h2', {}, t('איך זה עובד', 'How it works')), el('ol.how', {}, el('li', {}, t('מצלמים את החלק, או כותבים מספר או תיאור.', 'Take a photo of the part, or type its number or a description.')), el('li', {}, t('בוחרים אותו מבין החלקים הדומים.', 'Pick it from the parts that look alike.')), el('li', {}, el('span', {}, t('רואים באילו סטים הוא נמצא. ב־', 'See which sets it’s in. For '), num(about().read), t(' סטים רואים גם את הצעד והעמוד.', ' sets you also get the step and page.')))))))
   fill(main, el('div.home', {}, el('header', {}, head, el('p.soft', {}, chosen ? chosen === 1 ? t('מחפש רק בסט אחד שבחרת', 'Searching only the one set you picked') : [t('מחפש רק ב־', 'Searching only the '), num(chosen), t(' הסטים שבחרת', ' sets you picked')] : [t('מחפש ב־', 'Searching '), num(total), t(' סטים', ' sets')], ' · ', el('a', { href: '#/sets' }, chosen ? t('לשנות', 'Change') : t('לבחור רק את הסטים שלי', 'Search only my sets')))),
     el('div.ways', {}, box, el('section.words', {}, el('h2', {}, t('או לפי מספר או תיאור', 'Or by number or description')), el('div.big', {}, icon('search'), input), el('p.soft', {}, t('ברוב החלקים מוטבע מספר קטן, בצד הפנימי או מתחת.', 'Most parts have a small number molded inside or underneath.')))), out, rest))
   place(head)
@@ -103,8 +103,11 @@ export async function setScreen(alive, n) {
   if (!s) { document.title = t('הסט לא נמצא · מאיפה החלק?', 'Set not found · Part Finder'); fill(main, empty(t('אין סט עם המספר הזה', 'There’s no set with this number'), t('כדאי לבדוק את המספר שעל הקופסה או על החוברת.', 'Check the number on the box or the instructions.'), el('a.button.main', { href: '#/sets' }, t('לכל הסטים', 'All sets')))); return }
   const head = el('h1', {}, num(bare(s.set)), ' ', en(s.name)), grid = el('ul.parts'), total = el('p.soft', { role: 'status' })
   const input = el('input', { type: 'search', placeholder: t('סינון: 2x4, פלטה שחורה, 3020', 'Filter: 2x4, black plate, 3020'), 'aria-label': t('סינון החלקים בסט', 'Filter the set’s parts'), autocomplete: 'off', spellcheck: 'false' })
-  const show = () => {
-    const q = input.value.trim(), ok = q && new Map(findParts(q, [s], 9999).map((h) => [h.family, new Set(h.colours.map((c) => c.name))]))
+  const show = async () => {
+    const q = input.value.trim()
+    await learn(q).catch(() => {})
+    if (q !== input.value.trim()) return
+    const ok = q && new Map(findParts(q, [s], 9999).map((h) => [h.family, new Set(h.colours.map((c) => c.name))]))
     const rows = ok ? s.parts.filter((p) => ok.get(p.family)?.has(p.colour.name)) : s.parts
     fill(total, rows.length === s.parts.length ? many(rows.length, t('סוג חלק אחד', 'One kind of part'), t('סוגי חלקים', 'kinds of parts')) : [num(rows.length), t(' מתוך ', ' of '), num(s.parts.length), t(' סוגי חלקים', ' kinds of parts')])
     fill(grid, rows.map((p) => { const to = href(p.part, p.colour, s.set); return el('li', {}, el('a.part', { href: to, onclick: () => seen.add({ href: to, name: p.name, part: p.part, colour: p.colour }) }, picture(p.part, p.colour), el('b.num', {}, `${p.quantity || p.spare}×`), el('span', {}, en(p.name)), el('span.soft', {}, colourName(p.colour)))) }),
