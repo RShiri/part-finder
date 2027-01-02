@@ -1,6 +1,10 @@
 // Small tools that every screen uses.
 export const main = document.getElementById('main')
 
+// every text in both languages, side by side; the page's own language picks one
+export const hebrew = document.documentElement.lang === 'he'
+export const t = (he, en) => (hebrew ? he : en)
+
 export function el(tag, props = {}, ...kids) {
   const [name, ...classes] = tag.split('.')
   const e = document.createElement(name || 'div')
@@ -29,7 +33,7 @@ const ICONS = {
 }
 export function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'icon'); s.setAttribute('aria-hidden', 'true')
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', ['back', 'next', 'prev'].includes(name) ? 'icon way' : 'icon'); s.setAttribute('aria-hidden', 'true')
   const p = document.createElementNS('http://www.w3.org/2000/svg', 'path')
   p.setAttribute('d', ICONS[name]); s.append(p)
   return s
@@ -59,13 +63,14 @@ const box = document.getElementById('toast')
 let gone
 export function toast(text, undo) {
   clearTimeout(gone)
-  fill(box, el('span', {}, text), undo ? el('button.quiet', { type: 'button', onclick: () => { box.hidden = true; undo() } }, 'ביטול') : '')
+  fill(box, el('span', {}, text), undo ? el('button.quiet', { type: 'button', onclick: () => { box.hidden = true; undo() } }, t('ביטול', 'Undo')) : '')
   box.hidden = false
   gone = setTimeout(() => { box.hidden = true }, undo ? 9000 : 4500)
 }
 
 // ---------------------------------------------------------------- pieces of a screen
-export const colourName = (c) => (c.he ? c.he : en(c.name))
+export const colourWord = (c) => (hebrew && c.he) || (c.id < 0 || c.name.startsWith('[') ? t(c.name, 'No color') : c.name)
+export const colourName = (c) => (hebrew && c.he ? c.he : en(colourWord(c)))
 export const dot = (c) => el(`span.dot${c.trans ? '.clear' : ''}`, { style: { backgroundColor: `#${c.rgb}` } })
 export function picture(part, colour, set, element) {
   const b = el('span.pic')
@@ -90,7 +95,8 @@ export const empty = (title, text, ...more) => el('div.empty', {}, el('h2', {}, 
 export const waitingFor = (n, kind) => el('div.skeletons', { 'aria-hidden': 'true' }, Array.from({ length: n }, () => el(`span.skeleton.${kind}`)))
 
 export function place(heading, title) {                          // a new screen: its name to the window and to a screen reader
-  document.title = title ? `${title} · מאיפה החלק?` : 'מאיפה החלק?'
+  const site = t('מאיפה החלק?', 'Part Finder')
+  document.title = title ? `${title} · ${site}` : site
   heading.tabIndex = -1
   heading.focus({ preventScroll: true })
 }

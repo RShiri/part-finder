@@ -139,14 +139,15 @@ export function words(query) {
   for (let w of query.trim().toLowerCase().replace(SIZE, '$1_x_').split(/\s+/)) {
     w = strip(w.replaceAll('_x_', ' x '), '.,;:"\'()')
     if (HEB.test(w)) { const bare = 'הבלומש'.includes(w[0]) && !has(P, w) && has(P, w.slice(1)) ? w.slice(1) : w; w = has(P, bare) ? P[bare] : w }
+    else if (/^[a-z]{2,}[a-rt-z]s$/.test(w)) w = w.slice(0, -1)
     if (w) out.push(w)
   }
   return out
 }
 export function split(query) {
-  const P = d.words.parts, C = d.words.colours, raw = query.split(/\s+/).filter(Boolean)
+  const P = d.words.parts, raw = query.split(/\s+/).filter(Boolean)
   raw.forEach((w, i) => { if (i && ['לבנה', 'הלבנה'].includes(strip(w, '.,')) && raw.slice(0, i).some((x) => has(P, strip(x, '.,')))) raw[i] = 'לבן' })
-  const ws = words(raw.join(' '))
+  const ws = words(raw.join(' ')), C = ws.some((w) => has(d.words.colours, w)) ? { ...d.words.colours, ...d.words.shades } : d.words.colours
   return [ws.filter((w) => !has(C, w)), ws.filter((w) => has(C, w)).map((w) => C[w])]
 }
 

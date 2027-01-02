@@ -79,3 +79,12 @@ button.link { font: inherit; min-height: 0; padding: 0; border: 0; background: n
   .set .name .en { white-space: normal; line-height: 1.35; }
 }
 @media (max-width: 560px) { .have { padding: 0 10px; } }
+
+[lang=en] .home h1 { max-width: 46ch; }
+/* ---- two languages: each text is there once in each, and the page shows its own */
+html:lang(en) .in-he, html[lang=he] .in-en { display: none; }
+[dir=ltr] .icon.way { transform: scaleX(-1); }                   /* the arrows are drawn for reading from the right */
+[dir=ltr] .part > span > .en, [dir=ltr] .card b > .en { text-align: left; }
+#lang { border-color: var(--line); color: var(--ink); min-height: 38px; }
+.top nav a { white-space: nowrap; }
+@media (max-width: 640px) { .top nav { order: 3; margin-inline: -8px; width: calc(100% + 16px); } #lang { margin-inline-start: auto; } }

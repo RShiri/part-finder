@@ -1,6 +1,6 @@
 // Which screen, by the address after the #.
 import { about, mine, open } from './data.js'
-import { el, empty, fill, main } from './ui.js'
+import { el, empty, fill, hebrew, main, t } from './ui.js'
 import { answerScreen } from './answer.js'
 import { homeScreen, setScreen, setsScreen } from './find.js'
 import { helpScreen } from './help.js'
@@ -26,10 +26,16 @@ async function route() {
   } catch (e) {
     if (!alive()) return
     console.error(e)
-    fill(main, empty('הדף לא נטען', 'ייתכן שהחיבור לאינטרנט נקטע. אפשר לנסות שוב.', el('button.main', { type: 'button', onclick: route }, 'לנסות שוב'), el('a.button', { href: '#/' }, 'לדף הראשי')))
+    fill(main, empty(t('הדף לא נטען', 'The page didn’t load'), t('ייתכן שהחיבור לאינטרנט נקטע. אפשר לנסות שוב.', 'Your internet connection may have dropped. Please try again.'), el('button.main', { type: 'button', onclick: route }, t('לנסות שוב', 'Try again')), el('a.button', { href: '#/' }, t('לדף הראשי', 'Home'))))
   }
 }
 const count = () => { document.getElementById('count').textContent = about() ? (mine().length || about().world.sets).toLocaleString('en-US') : '' }
+// the other language: remembered in this browser, and the page opens again at the same place
+document.getElementById('lang').addEventListener('click', () => {
+  const to = hebrew ? 'en' : 'he', here = new URL(location.href)
+  try { localStorage.setItem('part-finder.lang', to); here.searchParams.delete('lang') } catch { here.searchParams.set('lang', to) }
+  if (here.href === location.href) location.reload(); else { history.replaceState(null, '', here); location.reload() }
+})
 addEventListener('hashchange', route)
 addEventListener('mine', count)
 route()

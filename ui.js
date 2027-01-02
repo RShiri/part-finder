@@ -1,5 +1,5 @@
 // The small tools of the local site, with this version's own pictures and answers in place of its server.
-import { el, fill, icon } from './base.js'
+import { el, fill, icon, t } from './base.js'
 import { about, coloursIn, drawing, picture as file, scope, shapes } from './data.js'
 export * from './base.js'
 
@@ -35,7 +35,7 @@ function lit(rgb) {
   const v = [0, 2, 4].map((i) => parseInt(rgb.slice(i, i + 2), 16)), k = Math.max(0, .3 - (v[0] * .3 + v[1] * .6 + v[2] * .1) / 255)
   return `rgb(${v.map((x) => Math.round(x + (255 - x) * k)).join(' ')})`
 }
-export const where = () => `${scope().length} הסטים שאפשר לחפש בהם לפי תמונה`
+export const where = () => t(`${scope().length} הסטים שאפשר לחפש בהם לפי תמונה`, `the ${scope().length} sets that photo search covers`)
 
 // ---------------------------------------------------------------- what photo.js asks, answered by search.js beside the page
 let worker, next = 0
@@ -44,7 +44,7 @@ function ask(what, rest, move = []) {
   if (!worker) {
     worker = new Worker('search.js', { type: 'module' })
     worker.onmessage = ({ data }) => {
-      if (data.part !== undefined) { const s = document.querySelector('.look [role=status]'); if (s) s.textContent = `מוריד את זיהוי התמונות, פעם אחת בלבד: ${Math.round(data.part * 100)}%`; return }
+      if (data.part !== undefined) { const s = document.querySelector('.look [role=status]'); if (s) s.textContent = t(`מוריד את זיהוי התמונות, פעם אחת בלבד: ${Math.round(data.part * 100)}%`, `Downloading photo recognition, this once only: ${Math.round(data.part * 100)}%`); return }
       const [ok, no] = waiting.get(data.n); waiting.delete(data.n); data.bad ? no(new Error(data.bad)) : ok(data.r)
     }
     worker.onerror = (e) => { console.error(e.message); for (const [, no] of waiting.values()) no(new Error('search.js')); waiting.clear(); worker = null }
